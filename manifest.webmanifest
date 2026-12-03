@@ -1,0 +1,2 @@
+{ "name": "GCL Compliance Portal", "short_name": "GCL Portal", "start_url": "/", "display": "standalone", "background_color": "#0b3d6e", "theme_color": "#0b3d6e",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

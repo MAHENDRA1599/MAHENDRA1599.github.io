@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GCL Compliance Portal</title>
+<meta name="description" content="GCL Compliance Portal – test reports (IS/IEC 62368-1, IS 13252, IS 4250, IS 302), Learning Academy, lab management and community.">
+<meta name="theme-color" content="#0b3d6e">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b3d6e; overflow: hidden; }
+  #portal { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+          background: linear-gradient(160deg, #0b3d6e, #1667a8); color: #fff; font: 600 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; transition: opacity .4s; z-index: 2; }
+  #load .logo { width: 64px; height: 64px; border-radius: 16px; background: #fff; color: #0b3d6e; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; }
+  #load .spin { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: s 1s linear infinite; }
+  #load a { color: #fff; font-weight: 500; font-size: 14px; opacity: .9; }
+  #load.gone { opacity: 0; pointer-events: none; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="load">
+  <div class="logo">GCL</div>
+  <div>GCL Compliance Portal</div>
+  <div class="spin" aria-label="Loading"></div>
+  <a id="full" href="#" hidden>Not opening? Open the portal in full window</a>
+</div>
+<iframe id="portal" title="GCL Compliance Portal" allow="clipboard-read; clipboard-write; fullscreen; camera; microphone; geolocation" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<script>
+  // The portal (Google Apps Script web app) – one fixed deployment URL; the portal itself stays in Google Apps Script.
+  var PORTAL = 'https://script.google.com/macros/s/AKfycbzeaKNR3eQgvski6dMsJi-Xn9JhAvxMTm23qijLzLrdn8pLY9I28pQjmj3qaEdoqDRo5w/exec';
+  var f = document.getElementById('portal'), load = document.getElementById('load'), full = document.getElementById('full');
+  var url = PORTAL + (location.search || '');            // ?std=13252 etc. are passed on to the portal
+  full.href = url;
+  f.src = url;
+  f.addEventListener('load', function () { setTimeout(function () { load.className = 'gone'; }, 300); });
+  setTimeout(function () { full.hidden = false; }, 12000);   // fallback link if the frame does not load
+</script>
+</body>
+</html>
