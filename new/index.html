@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GCL Compliance Portal</title>
+<meta name="description" content="GCL Compliance Portal – test reports, Learning Academy, lab management and community.">
+<meta name="theme-color" content="#0b3d6e">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+:root{--ink:#14202e;--mut:#5b6b7f;--line:#e3e9f1;--bg:#f4f7fb;--card:#fff;--pri:#0b5cad;--pri2:#0b3d6e;--ok:#137a3a;--warn:#b3261e;--rad:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+button,input{font:inherit}
+a{color:var(--pri)}
+[hidden]{display:none!important}
+/* ---------- login ---------- */
+#login{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
+.hero{background:linear-gradient(160deg,#0b3d6e 0%,#11528f 55%,#0f7a8a 100%);color:#fff;padding:48px 44px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.logo{width:48px;height:48px;border-radius:12px;background:#fff;color:var(--pri2);display:flex;align-items:center;justify-content:center;font-weight:800}
+.hero h1{margin:0;font-size:30px;line-height:1.2}
+.hero p{margin:0;opacity:.9;max-width:460px}
+.feat{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px;max-width:480px}
+.feat li{display:flex;gap:10px;align-items:flex-start}
+.feat li::before{content:"✓";flex:none;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:12px;margin-top:2px}
+.hero small{opacity:.75;margin-top:14px}
+.side{display:flex;align-items:center;justify-content:center;padding:32px 18px}
+.box{width:100%;max-width:400px;background:var(--card);border-radius:18px;box-shadow:0 10px 40px rgba(16,40,80,.12);padding:22px}
+.tabs{display:flex;background:#eef2f7;border-radius:10px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer;color:var(--mut);font-weight:600}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.box h2{margin:0 0 2px;font-size:20px}
+.box .sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.fld input{width:100%;padding:10px 12px;border:1px solid #cdd7e3;border-radius:10px;background:#fff}
+.fld input:focus{outline:2px solid #9cc3ea;border-color:#6aa3db}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:2px 0 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:10px 16px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.wide{width:100%}
+.btn.sec{background:#eef2f7;color:var(--ink)}
+.btn:disabled{opacity:.6;cursor:default}
+.msg{font-size:13px;margin-top:10px;min-height:18px}
+.msg.err{color:var(--warn)} .msg.ok{color:var(--ok)}
+/* ---------- app ---------- */
+header.bar{position:sticky;top:0;z-index:5;background:var(--pri2);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
+header.bar .logo{width:34px;height:34px;border-radius:9px;font-size:13px}
+header.bar .t{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.bar .who{font-size:13px;opacity:.9;text-align:right;line-height:1.25}
+header.bar button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+.hello{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:16px}
+.hello h2{margin:0;font-size:22px}
+.hello span{color:var(--mut);font-size:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:15px}
+.card .big{font-size:26px;font-weight:700}
+.card .mut{color:var(--mut);font-size:13px}
+.sec-t{margin:26px 0 10px;font-size:16px}
+.tool{display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer;width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:14px;color:var(--ink)}
+.tool:hover{border-color:#9cc3ea;box-shadow:0 4px 14px rgba(16,40,80,.08)}
+.tool .ic{flex:none;width:40px;height:40px;border-radius:10px;background:#e8f1fb;display:flex;align-items:center;justify-content:center;font-size:20px}
+.tool b{display:block;font-size:14px}
+.tool small{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.bar2{height:8px;background:#e8eef5;border-radius:5px;overflow:hidden;margin:6px 0}
+.bar2 i{display:block;height:100%;background:var(--ok)}
+.note{background:#fff8e1;border:1px solid #f0dc9b;border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 16px}
+/* ---------- tool frame ---------- */
+#frameWrap{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}
+#frameWrap .fbar{background:var(--pri2);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 12px}
+#frameWrap .fbar button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+#frameWrap .fbar span{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#frameWrap iframe{flex:1;border:0;width:100%}
+#busy{position:fixed;inset:0;z-index:30;background:rgba(244,247,251,.85);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--pri2)}
+@media (max-width:820px){#login{grid-template-columns:1fr}.hero{padding:28px 20px}.hero h1{font-size:24px}.feat{display:none}header.bar .who{display:none}}
+</style>
+</head>
+<body>
+<div id="busy">Loading…</div>
+
+<!-- ================= LOGIN / REGISTER ================= -->
+<section id="login" hidden>
+  <div class="hero">
+    <div class="logo">GCL</div>
+    <h1 id="pName">GCL Compliance Portal</h1>
+    <p>One login for test reports, your lab's management system, learning and the community of testing professionals.</p>
+    <ul class="feat">
+      <li>IS/IEC 62368-1, IS 13252 (Part 1), IS 4250 and IS 302 (Part 1) test reports from the GCL formats</li>
+      <li>Lab Management System for your own lab – ISO/IEC 17025, NABL and BIS LRS registers</li>
+      <li>Register your lab, add employees, follow other labs</li>
+      <li>Learning Academy in Hindi &amp; English, with certificates</li>
+      <li>Community: connect, chat and share updates with members</li>
+    </ul>
+    <small>Global Compliance Laboratory India</small>
+  </div>
+  <div class="side">
+    <div class="box">
+      <div class="tabs"><button type="button" id="tLogin" class="on">Login</button><button type="button" id="tReg">Register</button></div>
+      <form id="fLogin" autocomplete="on">
+        <h2>Welcome back</h2><p class="sub">Log in with the login ID you registered with.</p>
+        <div class="fld"><label for="lId">Login ID (e-mail / mobile)</label><input id="lId" autocomplete="username" required></div>
+        <div class="fld"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" required></div>
+        <label class="chk"><input type="checkbox" id="lKeep" checked> Keep me logged in on this device</label>
+        <button class="btn wide" id="lGo">Log in</button>
+        <div class="msg" id="lMsg"></div>
+      </form>
+      <form id="fReg" hidden autocomplete="on">
+        <h2>Create an account</h2><p class="sub">The administrator approves new accounts.</p>
+        <div class="fld"><label for="rName">Full name *</label><input id="rName" autocomplete="name" required></div>
+        <div class="fld"><label for="rId">Login ID (e-mail or mobile) *</label><input id="rId" autocomplete="username" required></div>
+        <div class="row2"><div class="fld"><label for="rMob">Mobile</label><input id="rMob" autocomplete="tel"></div><div class="fld"><label for="rOrg">Organisation</label><input id="rOrg" autocomplete="organization"></div></div>
+        <div class="row2"><div class="fld"><label for="rPw">Password *</label><input id="rPw" type="password" autocomplete="new-password" minlength="6" required></div><div class="fld"><label for="rPw2">Confirm *</label><input id="rPw2" type="password" autocomplete="new-password" minlength="6" required></div></div>
+        <button class="btn wide" id="rGo">Register</button>
+        <div class="msg" id="rMsg"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HOME ================= -->
+<section id="app" hidden>
+  <header class="bar">
+    <div class="logo">GCL</div>
+    <div class="t" id="aName">GCL Compliance Portal</div>
+    <div class="who"><b id="aWho"></b><br><span id="aNo"></span></div>
+    <button type="button" id="aOut">Log out</button>
+  </header>
+  <main>
+    <p class="note">This is the new website of the portal (test version). The tools still open from the current portal inside this page – you do not need to log in again.</p>
+    <div class="hello"><h2 id="hHi">Welcome</h2><span id="hOrg"></span></div>
+    <div id="hAdmin" hidden>
+      <h3 class="sec-t">Admin – to do</h3>
+      <div class="grid" id="todo"></div>
+    </div>
+    <h3 class="sec-t">Report tools</h3>
+    <div class="grid" id="tools"></div>
+    <div id="hCred">
+      <h3 class="sec-t">Your credits</h3>
+      <div class="grid" id="credits"></div>
+    </div>
+    <div id="hAcad" hidden>
+      <h3 class="sec-t">Learning Academy</h3>
+      <div class="grid" id="acad"></div>
+    </div>
+    <h3 class="sec-t">More</h3>
+    <div class="grid" id="more"></div>
+    <div id="hRecent" hidden>
+      <h3 class="sec-t">Recent reports</h3>
+      <div class="card" style="overflow:auto"><table><thead><tr><th>Date</th><th>Standard</th><th>Product</th><th>Brand / model</th></tr></thead><tbody id="recent"></tbody></table></div>
+    </div>
+  </main>
+</section>
+
+<!-- ================= TOOL FRAME (current portal, logged in through a one-time code) ================= -->
+<div id="frameWrap" hidden>
+  <div class="fbar"><button type="button" id="fBack">← Home</button><span id="fTitle"></span><button type="button" id="fFull" title="Open in a full window">⤢</button></div>
+  <iframe id="frame" title="Portal tool" allow="clipboard-read; clipboard-write; fullscreen; camera; microphone; geolocation"></iframe>
+</div>
+
+<script src="api.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var STD = [
+    { k: '62368', name: 'IS/IEC 62368-1', d: 'Audio/video & ICT equipment', ic: '📺' },
+    { k: '13252', name: 'IS 13252 (Part 1)', d: 'IT equipment – safety', ic: '💻' },
+    { k: '4250', name: 'IS 4250', d: 'Household appliances', ic: '🔌' },
+    { k: '302', name: 'IS 302 (Part 1)', d: 'Household electrical appliances', ic: '🏠' }
+  ];
+  var HOME = null;
+
+  function busy(on, t) { $('busy').hidden = !on; if (t) $('busy').textContent = t; }
+  function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
+  function msg(id, t, cls) { var m = $(id); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t || ''; }
+
+  // ---------------- login / register
+  $('tLogin').onclick = function () { $('tLogin').className = 'on'; $('tReg').className = ''; $('fLogin').hidden = false; $('fReg').hidden = true; };
+  $('tReg').onclick = function () { $('tReg').className = 'on'; $('tLogin').className = ''; $('fReg').hidden = false; $('fLogin').hidden = true; };
+  $('fLogin').onsubmit = async function (e) {
+    e.preventDefault(); var b = $('lGo'); b.disabled = true; msg('lMsg', 'Logging in…');
+    try {
+      var r = await GCL.call('apiLogin', $('lId').value, $('lPw').value);
+      GCL.setToken(r.token, $('lKeep').checked); $('lPw').value = ''; msg('lMsg', '');
+      await openHome();
+    } catch (x) { msg('lMsg', x.message, 'err'); }
+    finally { b.disabled = false; }
+  };
+  $('fReg').onsubmit = async function (e) {
+    e.preventDefault();
+    if ($('rPw').value !== $('rPw2').value) { msg('rMsg', 'The two passwords are not the same.', 'err'); return; }
+    var b = $('rGo'); b.disabled = true; msg('rMsg', 'Sending…');
+    try {
+      var r = await GCL.call('apiRegister', { name: $('rName').value, loginId: $('rId').value, mobile: $('rMob').value, org: $('rOrg').value, password: $('rPw').value });
+      msg('rMsg', r.message || 'Registration sent to the administrator.', 'ok'); $('fReg').reset();
+    } catch (x) { msg('rMsg', x.message, 'err'); }
+    finally { b.disabled = false; }
+  };
+  $('aOut').onclick = async function () {
+    try { await GCL.call('apiLogout'); } catch (x) { }
+    GCL.setToken(''); HOME = null; show('login');
+  };
+
+  // ---------------- home
+  async function openHome() {
+    busy(true, 'Loading your home page…');
+    try { HOME = await GCL.call('apiPortalHome'); }
+    catch (x) { busy(false); if (/SESSION/.test(x.message)) { show('login'); msg('lMsg', x.message, 'err'); return; } show('login'); msg('lMsg', x.message, 'err'); return; }
+    draw(); show('app'); busy(false);
+  }
+  function tile(ic, title, sub, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tool';
+    b.innerHTML = '<span class="ic">' + ic + '</span><span><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>';
+    b.onclick = fn; return b;
+  }
+  function draw() {
+    var H = HOME || {}, me = H.me || {}, adm = !!H.admin;
+    if (H.name) { $('aName').textContent = H.name; document.title = H.name; }
+    $('aWho').textContent = me.name || ''; $('aNo').textContent = me.userNo || '';
+    $('hHi').textContent = 'Welcome, ' + (me.name || '');
+    $('hOrg').textContent = [me.userNo, me.org].filter(Boolean).join(' · ');
+    // admin to-do
+    $('hAdmin').hidden = !adm;
+    if (adm && H.todo) {
+      var T = H.todo, td = [['New registrations', T.pendingUsers], ['Credit requests', T.creditRequests], ['Labs waiting', T.pendingLabs], ['Approved users', T.users], ['Reports (all)', T.reports], ['Reports today', T.reportsToday]];
+      $('todo').innerHTML = td.map(function (x) { return '<div class="card"><div class="mut">' + esc(x[0]) + '</div><div class="big">' + esc(x[1] === undefined ? '–' : x[1]) + '</div></div>'; }).join('');
+    }
+    // tools
+    var tools = $('tools'); tools.innerHTML = '';
+    STD.forEach(function (s) { tools.appendChild(tile(s.ic, s.name + ' report', s.d, function () { openTool(s.k, 'tool', s.name + ' – report tool'); })); });
+    // credits
+    $('hCred').hidden = adm;
+    if (!adm) {
+      var P = me.pools || {};
+      $('credits').innerHTML = STD.map(function (s) { var p = P[s.k] || {}; return '<div class="card"><div class="mut">' + esc(s.name) + '</div><div class="big">' + esc(p.credits || 0) + '</div><div class="mut">credits · ' + esc(p.reports || 0) + ' reports made</div></div>'; }).join('');
+    }
+    // academy
+    var A = H.academies || [];
+    $('hAcad').hidden = !A.length;
+    $('acad').innerHTML = A.map(function (a) {
+      var pct = a.modules ? Math.round(100 * a.done / a.modules) : 0;
+      return '<div class="card"><h3>' + esc(a.std || a.id) + '</h3><div class="bar2"><i style="width:' + pct + '%"></i></div><div class="mut">' + esc(a.done) + ' of ' + esc(a.modules) + ' modules' + (a.cert ? ' · certificate ' + esc(a.cert) : '') + '</div></div>';
+    }).join('');
+    // more
+    var more = $('more'); more.innerHTML = '';
+    more.appendChild(tile('🎓', 'Learning Academy', 'Courses, quizzes, test guide', function () { openTool('62368', 'acad', 'Learning Academy'); }));
+    more.appendChild(tile('🏢', 'My labs', (H.labs || []).length ? (H.labs || []).map(function (l) { return l.name; }).join(', ') : 'Register your lab, employees, LMS', function () { openTool('62368', 'org', 'My labs'); }));
+    more.appendChild(tile('💬', 'Community', 'Members, chat, updates', function () { openTool('62368', 'community', 'Community'); }));
+    more.appendChild(tile('🏠', 'Current portal home', 'Job tracker, test advisor, account, credits', function () { openTool('62368', 'home', 'Portal home'); }));
+    if (adm) more.appendChild(tile('🛠', 'Admin dashboard', 'Users, credits, AI access, Dev push', function () { openTool('62368', 'admin', 'Admin dashboard'); }));
+    // recent reports
+    var R = me.recent || [];
+    $('hRecent').hidden = !R.length;
+    $('recent').innerHTML = R.map(function (r) { return '<tr><td>' + esc(String(r.at).slice(0, 16)) + '</td><td>' + esc(r.tool) + '</td><td>' + esc(r.product) + '</td><td>' + esc([r.brand, r.model].filter(Boolean).join(' / ')) + '</td></tr>'; }).join('');
+  }
+
+  // ---------------- tools of the current portal, opened inside this page with a one-time login code
+  var LAST = null;
+  async function openTool(std, view, title) {
+    busy(true, 'Opening ' + title + '…');
+    try {
+      var code = await GCL.call('apiHandoffMake');
+      var q = []; if (std !== '62368') q.push('std=' + std); q.push('view=' + encodeURIComponent(view)); q.push('h=' + code);
+      LAST = { std: std, view: view, title: title };
+      q = GCL.EXEC + '?' + q.join('&');
+      $('fTitle').textContent = title; $('frame').src = q; $('frameWrap').hidden = false;
+    } catch (x) { if (/SESSION/.test(x.message)) { show('login'); msg('lMsg', x.message, 'err'); } else alert(x.message); }
+    finally { busy(false); }
+  }
+  $('fBack').onclick = function () { $('frameWrap').hidden = true; $('frame').src = 'about:blank'; openHome(); };
+  $('fFull').onclick = async function () { // the same screen in a full browser window (a new one-time login code)
+    if (!LAST) return; var w = window.open('about:blank', '_blank');
+    try { var code = await GCL.call('apiHandoffMake'); var q = []; if (LAST.std !== '62368') q.push('std=' + LAST.std); q.push('view=' + encodeURIComponent(LAST.view)); q.push('h=' + code); if (w) w.location = GCL.EXEC + '?' + q.join('&'); }
+    catch (x) { if (w) w.close(); alert(x.message); }
+  };
+
+  // ---------------- start
+  (async function () {
+    try { var c = await GCL.call('apiPortalConfig'); if (c && c.name) { $('pName').textContent = c.name; } } catch (x) { }
+    if (GCL.token()) await openHome(); else { show('login'); busy(false); }
+  })();
+})();
+</script>
+</body>
+</html>
