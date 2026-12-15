@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="web.js" data-std="lms-portal"></script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Portal</title>
+<style>
+  :root{--bg:#f4f6f8;--panel:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#0f766e;--danger:#b91c1c;--warn:#b45309}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:20px 16px 40px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;gap:12px;align-items:center}.mark{width:40px;height:40px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+  h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 10px}.muted{color:var(--muted)}.small{font-size:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}
+  .login{max-width:380px;margin:8vh auto}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+  input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:inherit}
+  button{padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;cursor:pointer;color:inherit}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}button:disabled{opacity:.6;cursor:default}
+  .err{color:var(--danger);font-size:13px;margin-top:10px;min-height:18px}
+  .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#eef2f7}.pill.good{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.kpi .v{font-size:24px;font-weight:750}.kpi .l{font-size:12px;color:var(--muted)}
+  .num{text-align:right;white-space:nowrap}
+  @media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--panel:#111a2b;--ink:#e5e7eb;--muted:#94a3b8;--line:#1f2a3d}input,button{background:#0f1726}.pill{background:#1e293b}}
+  @media(max-width:640px){table{min-width:0}thead{display:none}tbody tr{display:block;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:8px}td{display:flex;justify-content:space-between;gap:10px;border:0;padding:5px 0;text-align:right;overflow-wrap:anywhere;min-width:0}td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;text-align:left}td[data-label=""]::before{display:none}td.num{text-align:right}button{min-height:38px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand"><div class="mark" id="mark">L</div><div><h1 id="labName">Laboratory</h1><div class="muted small">Customer portal</div></div></div><div id="who"></div></header>
+  <div id="app"><div class="card login muted">Loading…</div></div>
+</div>
+<script>
+let TOK='';
+function $(id){return document.getElementById(id)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:(d||'—')}
+function money(n){return '₹ '+(Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+const LMS_ORG=(function(){var s=(new URLSearchParams(location.search).get('org')||'').trim();return /^[A-Za-z0-9][A-Za-z0-9-]{1,39}$/.test(s)?s:'';})();
+function run(fn,args){return new Promise((res,rej)=>{const r=google.script.run.withSuccessHandler(res).withFailureHandler(e=>{const m=e&&e.message?e.message:String(e);if(/PORTAL_EXPIRED/.test(m)){TOK='';try{sessionStorage.removeItem('glpTok')}catch(x){}showLogin(m.replace(/^.*PORTAL_EXPIRED:\s*/,''))}rej(new Error(m.replace(/^.*PORTAL_EXPIRED:\s*/,'')))});if(LMS_ORG)r.lmsRun(fn,args||[],LMS_ORG);else r[fn](...(args||[]))})}
+function pill(s){const c=/released|paid|completed|closed|accepted/i.test(s)?'good':/overdue|cancel|reject/i.test(s)?'bad':'warn';return '<span class="pill '+c+'">'+esc(s||'—')+'</span>'}
+function showLogin(msg){$('who').innerHTML='';$('app').innerHTML='<form class="card login" onsubmit="doLogin(event)"><h2>Sign in</h2><div class="muted small">Use the e-mail and access code given by the laboratory.</div><label>E-mail</label><input id="em" type="email" autocomplete="username" required><label>Access code</label><input id="cd" autocomplete="current-password" required style="text-transform:uppercase;letter-spacing:.08em"><div style="margin-top:14px"><button class="primary" id="lb" style="width:100%">Sign in</button></div><div class="err" id="er">'+esc(msg||'')+'</div></form>'}
+async function doLogin(ev){ev.preventDefault();const b=$('lb');b.disabled=true;$('er').textContent='';try{const r=await run('portalLogin',[$('em').value,$('cd').value]);TOK=r.token;try{sessionStorage.setItem('glpTok',TOK)}catch(e){}await load()}catch(e){$('er').textContent=e.message}finally{if($('lb'))$('lb').disabled=false}}
+async function logout(){try{await run('portalLogout',[TOK])}catch(e){}TOK='';try{sessionStorage.removeItem('glpTok')}catch(e){}showLogin('Signed out.')}
+async function load(){$('app').innerHTML='<div class="card muted">Loading your samples…</div>';const d=await run('portalGetData',[TOK]);
+ $('who').innerHTML='<span class="muted small">'+esc(d.company)+'</span> <button onclick="logout()">Sign out</button>';
+ const rel=d.samples.filter(s=>s.report==='Released').length,out=d.invoices.reduce((s,i)=>s+Math.max(0,i.total-i.paid),0);
+ let h='<div class="kpis"><div class="card kpi"><div class="v">'+d.projects.length+'</div><div class="l">Jobs</div></div><div class="card kpi"><div class="v">'+d.samples.length+'</div><div class="l">Samples</div></div><div class="card kpi"><div class="v">'+rel+'</div><div class="l">Reports released</div></div><div class="card kpi"><div class="v">'+money(out)+'</div><div class="l">Outstanding</div></div></div>';
+ h+='<div class="card"><h2>Samples</h2><div class="tw"><table><thead><tr><th>Sample</th><th>Description</th><th>Job</th><th>Received</th><th>Status</th><th>Report</th></tr></thead><tbody>'+(d.samples.length?d.samples.map(s=>'<tr><td><b>'+esc(s.id)+'</b></td><td>'+esc(s.desc)+'</td><td>'+esc(s.projectId)+'</td><td>'+fmt(s.received)+'</td><td>'+pill(s.status)+'</td><td>'+pill(s.report)+'</td></tr>').join(''):'<tr><td colspan="6" class="muted">No samples yet.</td></tr>')+'</tbody></table></div></div>';
+ h+='<div class="card"><h2>Released test reports</h2><div class="tw"><table><thead><tr><th>Report no.</th><th>Rev</th><th>Sample</th><th>Issued</th><th></th></tr></thead><tbody>'+(d.reports.length?d.reports.map(r=>'<tr><td><b>'+esc(r.no)+'</b></td><td>'+esc(r.rev)+'</td><td>'+esc(r.sampleId)+'</td><td>'+fmt(r.date)+'</td><td>'+(r.hasPdf?'<button onclick="dl(\'report\','+JSON.stringify(r.id).replace(/"/g,'&quot;')+',this)">⇩ PDF</button>':'<span class="muted small">PDF on request</span>')+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">No released reports yet.</td></tr>')+'</tbody></table></div></div>';
+ h+='<div class="card"><h2>Invoices</h2><div class="tw"><table><thead><tr><th>Invoice no.</th><th>Date</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody>'+(d.invoices.length?d.invoices.map(i=>'<tr><td><b>'+esc(i.no)+'</b></td><td>'+fmt(i.date)+'</td><td>'+fmt(i.due)+'</td><td class="num">'+money(i.total)+'</td><td class="num">'+money(i.paid)+'</td><td>'+pill(i.status)+'</td><td>'+(i.hasPdf?'<button onclick="dl(\'invoice\','+JSON.stringify(i.id).replace(/"/g,'&quot;')+',this)">⇩ PDF</button>':'')+'</td></tr>').join(''):'<tr><td colspan="7" class="muted">No invoices.</td></tr>')+'</tbody></table></div></div>';
+ h+='<p class="muted small">Results relate only to the items tested. For any query please contact '+esc(d.labName)+'.</p>';
+ $('app').innerHTML=h;document.querySelectorAll('#app table').forEach(t=>{const hs=Array.from(t.querySelectorAll('thead th')).map(x=>x.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>Array.from(tr.children).forEach((td,i)=>td.setAttribute('data-label',td.getAttribute('colspan')?'':(hs[i]||''))))})}
+async function dl(kind,id,btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Preparing…';try{const f=await run('portalDownload',[TOK,kind,id]);const bin=atob(f.data);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:f.mime}));a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){alertBox(e.message)}finally{btn.disabled=false;btn.textContent=t}}
+function alertBox(m){const d=document.createElement('div');d.className='card';d.style.borderColor='var(--danger)';d.textContent=m;$('app').prepend(d);setTimeout(()=>d.remove(),6000)}
+(async function(){try{const c=await run('portalConfig');$('labName').textContent=c.labName;$('mark').textContent=(c.labName||'L').trim()[0].toUpperCase();document.title=c.labName+' | Customer Portal';
+ if(!c.enabled){$('app').innerHTML='<div class="card login">The customer portal is not enabled. Please contact the laboratory.</div>';return}
+ try{TOK=sessionStorage.getItem('glpTok')||''}catch(e){TOK=''}
+ if(TOK){try{await load();return}catch(e){}}showLogin()}catch(e){$('app').innerHTML='<div class="card login err">'+esc(e.message)+'</div>'}})();
+</script>
+</body>
+</html>

@@ -1,17 +1,24 @@
-/* GCL Compliance Portal on its own website – bridge for the portal pages (v3.9.2 pages, unchanged).
+/* GCL Compliance Portal on its own website – bridge for the portal pages (v3.9.2 pages, unchanged; v3.9.6: also the
+   client-test, learn-only and LMS pages).
    The pages were made for Google Apps Script (google.script.run …). This file gives them the same
    google.script object, but every call goes to the portal's API door (doPost { api, args }) on the same
    Apps Script server – same functions, same login, same database. Loaded first, before the page code. */
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbzeaKNR3eQgvski6dMsJi-Xn9JhAvxMTm23qijLzLrdn8pLY9I28pQjmj3qaEdoqDRo5w/exec';
   var BASE = location.origin + location.pathname.replace(/[^\/]*$/, '');     // the folder of this website
-  var PAGES = { '62368': 'index.html', '13252': '13252.html', '4250': '4250.html', '302': '302.html' };
+  var PAGES = { '62368': 'index.html', '13252': '13252.html', '4250': '4250.html', '302': '302.html',
+    'client': 'client.html', '695210': 'learn-695210.html', '695211': 'learn-695211.html', '2824': 'learn-2824.html',  // v3.9.6
+    'lms': 'lms.html', 'lms-portal': 'lms-portal.html' };
   var me = (document.currentScript && document.currentScript.getAttribute('data-std')) || '62368';
+  var LMS = me === 'lms' || me === 'lms-portal';
 
-  // ---------- which page: ?std=13252 → 13252.html; LMS, client tests and learn-only courses stay on the Google link for now
+  // ---------- which page: ?std=13252 → 13252.html, ?std=client → client.html, ?std=2824 → learn-2824.html,
+  // ?app=lms / ?org= / ?sso= → lms.html, ?portal= → lms-portal.html (same rules as doGet / isLmsRequest_ in Apps Script)
   var q = new URLSearchParams(location.search), std = q.get('std') || '';
-  if (q.has('app') || q.has('org') || q.has('sso') || q.has('portal') || (std && !PAGES[std])) { location.replace(EXEC + location.search + location.hash); return; }
-  var want = std || '62368';
+  var lmsAsk = String(q.get('app') || '').toLowerCase() === 'lms' || !!q.get('portal') || !!q.get('sso') || !!q.get('org');
+  var want = lmsAsk ? (q.get('portal') ? 'lms-portal' : 'lms')
+    : std ? (PAGES[std] && std.indexOf('lms') < 0 ? std : '62368')   // unknown std → IS/IEC 62368-1, like stdOf_()
+    : (LMS ? me : '62368');                                           // the LMS drops ?org= / ?sso= from the address after sign-in
   if (want !== me) { location.replace(BASE + PAGES[want] + location.search + location.hash); return; }
 
   // ---------- server calls
@@ -31,8 +38,10 @@
       if (k === 'withUserObject') return function (o) { return runner(ok, fail, o); };
       if (typeof k !== 'string') return undefined;
       return function () {
-        var a = Array.prototype.slice.call(arguments);
-        call(k, a).then(function (r) { if (ok) ok(r, uo); }, function (e) { if (fail) fail(e, uo); else console.error(k, e); });
+        var a = Array.prototype.slice.call(arguments), fn = k;
+        // v3.9.6: the LMS pages call LMS functions (or lmsRun(fn, args, org)); the website sends them through apiLmsRun
+        if (LMS) { a = k === 'lmsRun' ? [a[0], a[1] || [], a[2] || ''] : [k, a, '']; fn = 'apiLmsRun'; }
+        call(fn, a).then(function (r) { if (ok) ok(r, uo); }, function (e) { if (fail) fail(e, uo); else console.error(k, e); });
       };
     } });
   }
