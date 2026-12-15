@@ -9807,8 +9807,8 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   (async function chkWait() { for (let i = 0; i < 900; i++) { if (typeof TOKEN !== 'undefined' && TOKEN && typeof ME !== 'undefined' && ME) { loadChecks(); return; } await sleep(1500); } })();
 
   // ============================================================ 5. v3.9.0 "Verify your input" – required before Generate
-  // The whole form (sections 2–4, every visible field and tick box) is asked again in an empty copy; small differences
-  // (spaces, capital letters, 40 / 40.0) are only reported, a real difference stops with "Sorry, not matching".
+  // v3.9.7: only the tick boxes (check boxes / radio options) of sections 2–4 are asked again in an empty copy;
+  // typed fields are not asked again. A different tick stops with "Sorry, not matching".
   let VERIFIED = '';
   const VSKIP = /^(clsFind|clsFilt|outText|helpLang|varyEx|rpJob|rpJobNo|testHzOther)$/;
   function vFields() {
@@ -9816,6 +9816,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     fields().forEach(([k, el]) => {
       if (VSKIP.test(k) || el.closest('#cclSec') || el.closest('#rpJobSec')) return;
       if (el.offsetParent === null) return;
+      if (el.type !== 'checkbox' && el.type !== 'radio') return; // v3.9.7: tick boxes only
       const sec = el.closest('section'); if (!sec || sec === first || sec.id === 'clsSec' || sec.contains($$('btnGen')) || sec.contains($$('resTables'))) return;
       if ((el.type === 'text' || el.type === 'number' || el.tagName === 'TEXTAREA') && el.value !== '' && el.value === el.defaultValue) return; // untouched default text (lab name …)
       out.push([k, el, sec]);
@@ -9832,7 +9833,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     return new Promise(done => {
       const ov = document.createElement('div'); ov.id = 'rpVer';
       ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,27,42,.6);overflow:auto;padding:16px';
-      let h = '<div style="max-width:980px;margin:0 auto;background:#fff;border-radius:12px;padding:16px 18px"><div style="background:#fff4d6;border:2px solid #e0a100;border-radius:10px;padding:10px 12px;margin-bottom:12px"><b style="font-size:17px">🔍 VERIFY YOUR INPUT</b> – this is the <b>verify form</b>, not the report form.<br>Enter the same details again (from the test request / sample). The report is made only when they match what you entered before.</div>';
+      let h = '<div style="max-width:980px;margin:0 auto;background:#fff;border-radius:12px;padding:16px 18px"><div style="background:#fff4d6;border:2px solid #e0a100;border-radius:10px;padding:10px 12px;margin-bottom:12px"><b style="font-size:17px">🔍 VERIFY YOUR INPUT</b> – this is the <b>verify form</b>, not the report form.<br>Tick the same options again (from the test request / sample). The report is made only when the ticks match the report form.</div>';
       let curSec = null, grp = null;
       F.forEach(([k, el, sec], i) => {
         if (sec !== curSec) { if (curSec) h += '</div>'; curSec = sec; const t = (sec.querySelector('h2') || {}).textContent || ''; h += '<h3 style="margin:14px 0 6px">' + E(t.replace(/^\s*\S+\s*/, '')) + '</h3><div class="grid">'; grp = null; }
