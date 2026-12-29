@@ -5610,6 +5610,179 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 })();
 </script>
 
+<!-- v3.9.8 InstrPage – "📝 Instruction check": own instruction groups, share with co-workers, check a Word report with a Claude session.
+     Server: InstrCheck.gs (apiIgList / apiIgSave / apiIgDel / apiIgShare / apiIgCopy / apiIgRun / apiCcFile) + CcSession.gs (apiCcMine / apiCcJob). -->
+<style>
+#igView{max-width:1100px;margin:0 auto;padding:16px}
+#igView .ig-card{background:#fff;border:1px solid #d9e1ea;border-radius:10px;padding:14px;margin:0 0 14px}
+#igView h2{margin:0 0 8px;font-size:20px} #igView h3{margin:0 0 8px;font-size:16px}
+#igView .ig-g{border:1px solid #e3e9f1;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fbfcfe}
+#igView .ig-g.on{border-color:#1f5f8b;box-shadow:0 0 0 2px #1f5f8b33}
+#igView .ig-g .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#igView .ig-g ol{margin:6px 0 0 18px;padding:0;font-size:13px;color:#333}
+#igView textarea{width:100%;box-sizing:border-box;font:inherit}
+#igView .ig-pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#e8eef5;color:#1f5f8b}
+#igView .ig-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#igView table{width:100%;border-collapse:collapse;font-size:13px} #igView td,#igView th{border-bottom:1px solid #e3e9f1;padding:5px;text-align:left;vertical-align:top}
+#igView .ig-small{font-size:12px;color:#5f6670}
+#igView .ig-btn{padding:4px 10px;font-size:13px}
+</style>
+<script>
+(function () {
+  const el = id => document.getElementById(id);
+  const esc = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const errTxt = e => String((e && e.message) || e).replace(/^(Exception|Error):\s*/i, '');
+  const say = (t, bad) => { try { toast(t, bad); } catch (e) { } };
+  const appbar = el('appbar'), nav = el('navTabs');
+  if (!appbar || !nav || typeof srv !== 'function' || el('igView')) return;
+  const STD = typeof PAGE_STD !== 'undefined' ? String(PAGE_STD) : '62368';
+  if (!/^(62368|13252|4250|302)$/.test(STD) || /[?&]std=client\b/.test(location.search) || /client\.html|learn-/.test(location.pathname)) return; // report pages only
+  const STDN = { '62368': 'IS/IEC 62368-1', '13252': 'IS 13252 (Part 1)', '4250': 'IS 4250', '302': 'IS 302 (Part 1)', any: 'any standard' };
+  const S = { L: null, sel: '', edit: null, file: null, job: '', seen: 0, t: 0 };
+
+  const view = document.createElement('main'); view.id = 'igView'; view.hidden = true;
+  view.innerHTML = '<div class="ig-card"><h2>📝 Instruction check</h2><p class="ig-small" style="margin:0">Save your own instructions as groups (Instruction group 1, 2 …) in Hinglish or English, share them with co-workers, and let a Claude session (claude.ai – no credits) check any Word report against them. You get the <b>whole report with every problem highlighted and numbered [#1], [#2] …</b> and a separate <b>PDF</b> that says on which page each problem is, what it should be and why.</p></div>'
+    + '<div class="ig-card"><h3>1. Instruction groups</h3><div id="igMine"></div><div id="igShared"></div><div class="ig-row"><button type="button" class="secondary ig-btn" id="igNew">➕ New instruction group</button></div><div id="igEd"></div></div>'
+    + '<div class="ig-card"><h3>2. Check a report</h3>'
+    + '<div class="ig-row"><label>Word report (.docx) <input type="file" id="igDoc" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label></div>'
+    + '<div class="ig-row"><label>Instruction group <select id="igRunG"></select></label><label>Standard <select id="igStd"><option value="62368">IS/IEC 62368-1</option><option value="13252">IS 13252 (Part 1)</option><option value="4250">IS 4250</option><option value="302">IS 302 (Part 1)</option></select></label></div>'
+    + '<textarea id="igExtra" rows="3" placeholder="More instructions only for this check (optional, one per line – Hinglish or English)"></textarea>'
+    + '<div class="ig-row"><button type="button" id="igRun">🧑‍💻 Check with Claude session</button><span class="status" id="igSt"></span></div>'
+    + '<pre class="ig-small" id="igLog" style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:0" hidden></pre></div>'
+    + '<div class="ig-card"><h3>3. My instruction checks</h3><div id="igJobs" class="ig-small">–</div></div>';
+  document.body.appendChild(view);
+  el('igStd').value = STD;
+
+  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'navIg'; btn.textContent = '📝 Instruction check'; btn.hidden = true; // shown only when the server has InstrCheck.gs
+  nav.appendChild(btn);
+  function open() {
+    document.querySelectorAll('main').forEach(m => { if (m !== view) m.hidden = true; });
+    nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    view.hidden = false; window.scrollTo(0, 0); load(); jobs();
+  }
+  function close() { if (view.hidden) return; view.hidden = true; btn.classList.remove('on'); clearTimeout(S.t); }
+  btn.onclick = open;
+  nav.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b !== btn) close(); }, true);
+  let probed = false;
+  const probe = async () => { if (probed || appbar.hidden || typeof TOKEN === 'undefined' || !TOKEN) return; probed = true; try { S.L = await srv('apiIgList'); btn.hidden = false; } catch (e) { probed = !/Unknown function|not a function|not found/i.test(errTxt(e)) ? false : true; } };
+  new MutationObserver(() => { if (appbar.hidden) { close(); S.L = null; probed = false; btn.hidden = true; } else setTimeout(probe, 500); }).observe(appbar, { attributes: true, attributeFilter: ['hidden'] });
+  setTimeout(probe, 1500);
+  window.IGPAGE = { open };
+
+  const st = (t, cls) => { const s = el('igSt'); s.className = 'status' + (cls ? ' ' + cls : ''); s.textContent = t; };
+  const log = t => { const l = el('igLog'); l.hidden = false; l.textContent += '[' + new Date().toLocaleTimeString() + '] ' + t + '\n'; l.scrollTop = 1e9; };
+
+  // ------------------------------------------------ groups
+  async function load() {
+    try { S.L = await srv('apiIgList'); } catch (e) { el('igMine').innerHTML = '<p class="ig-small">' + esc(errTxt(e)) + '</p>'; return; }
+    draw(); if (window.RP_SI_REFRESH) try { RP_SI_REFRESH(); } catch (e) { }
+  }
+  function gHtml(g) {
+    const sh = g.share ? (g.share.users.map(u => esc(u.name || u.no) + ' (' + esc(u.no) + ')').concat(g.share.orgs.map(o => { const x = (S.L.orgs || []).find(y => y.id === o); return '🏢 ' + esc(x ? x.name : o); })).join(', ')) : '';
+    return '<div class="ig-g' + (S.sel === g.id ? ' on' : '') + '"><div class="hd"><b>' + esc(g.name) + '</b><span class="ig-pill">' + esc(STDN[g.std] || g.std) + '</span><span class="ig-pill">' + g.items.length + ' instruction(s)</span>'
+      + (g.mine ? (sh ? '<span class="ig-small">shared with ' + sh + '</span>' : '<span class="ig-small">not shared</span>') : '<span class="ig-small">by ' + esc(g.ownerName) + '</span>')
+      + '<span style="flex:1"></span><button type="button" class="ig-btn" data-use="' + esc(g.id) + '">Use</button>'
+      + (g.mine ? '<button type="button" class="secondary ig-btn" data-ed="' + esc(g.id) + '">✏ Edit</button><button type="button" class="secondary ig-btn" data-sh="' + esc(g.id) + '">👥 Share</button><button type="button" class="secondary ig-btn" data-del="' + esc(g.id) + '">🗑</button>'
+        : '<button type="button" class="secondary ig-btn" data-cp="' + esc(g.id) + '">⧉ Copy to my groups</button>')
+      + '</div><ol>' + g.items.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol><div data-shbox="' + esc(g.id) + '"></div></div>';
+  }
+  function draw() {
+    const L = S.L || { mine: [], shared: [] };
+    el('igMine').innerHTML = '<div class="ig-small">My groups (' + L.mine.length + ')</div>' + (L.mine.map(gHtml).join('') || '<p class="ig-small">No group yet – click "New instruction group".</p>');
+    el('igShared').innerHTML = L.shared.length ? '<div class="ig-small" style="margin-top:10px">Shared with me by co-workers (' + L.shared.length + ') – you can run or copy them; only the owner changes them.</div>' + L.shared.map(gHtml).join('') : '';
+    const all = L.mine.concat(L.shared), sel = el('igRunG');
+    sel.innerHTML = '<option value="">– only the instructions typed below –</option>' + all.map(g => '<option value="' + esc(g.id) + '">' + esc(g.name) + (g.mine ? '' : ' (' + esc(g.ownerName) + ')') + '</option>').join('');
+    sel.value = all.some(g => g.id === S.sel) ? S.sel : '';
+    view.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { S.sel = b.dataset.use; draw(); const g = all.find(x => x.id === S.sel); if (g && g.std !== 'any') el('igStd').value = g.std; el('igDoc').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    view.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editor(L.mine.find(g => g.id === b.dataset.ed)));
+    view.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const g = L.mine.find(x => x.id === b.dataset.del); if (!confirm('Delete "' + g.name + '"? Co-workers you shared it with will not see it any more.')) return; try { S.L = await srv('apiIgDel', g.id); draw(); say('Deleted.'); } catch (e) { say(errTxt(e), true); } });
+    view.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { S.L = await srv('apiIgCopy', b.dataset.cp); draw(); say('Copied to your groups.'); } catch (e) { say(errTxt(e), true); } });
+    view.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shareBox(L.mine.find(g => g.id === b.dataset.sh)));
+    sel.onchange = () => { S.sel = sel.value; draw(); };
+  }
+  function editor(g) {
+    const n = ((S.L && S.L.mine) || []).length + 1;
+    el('igEd').innerHTML = '<div class="ig-g on"><b>' + (g ? 'Edit group' : 'New instruction group') + '</b>'
+      + '<div class="ig-row"><input id="igEN" style="flex:1;min-width:200px" maxlength="80" placeholder="Name" value="' + esc(g ? g.name : 'Instruction group ' + n) + '">'
+      + '<select id="igES">' + Object.keys(STDN).map(k => '<option value="' + k + '"' + ((g ? g.std : STD) === k ? ' selected' : '') + '>' + STDN[k] + '</option>').join('') + '</select></div>'
+      + '<textarea id="igET" rows="8" placeholder="One instruction per line, Hinglish or English. e.g.&#10;Har test table me Tma 40 °C hona chahiye&#10;Model name everywhere must be ABC-1X&#10;Verdict column me N/A ke saath reason likha ho">' + esc(g ? g.items.join('\n') : '') + '</textarea>'
+      + '<div class="ig-row"><button type="button" class="ig-btn" id="igESave">💾 Save</button><button type="button" class="secondary ig-btn" id="igECan">Cancel</button></div></div>';
+    el('igECan').onclick = () => { el('igEd').innerHTML = ''; };
+    el('igESave').onclick = async () => {
+      const b = el('igESave'); b.disabled = true;
+      try { S.L = await srv('apiIgSave', { id: g ? g.id : '', name: el('igEN').value, std: el('igES').value, text: el('igET').value }); el('igEd').innerHTML = ''; draw(); say('Saved.'); if (window.RP_SI_REFRESH) try { RP_SI_REFRESH(); } catch (e) { } }
+      catch (e) { say(errTxt(e), true); b.disabled = false; }
+    };
+    el('igEN').focus();
+  }
+  function shareBox(g) {
+    const box = view.querySelector('[data-shbox="' + g.id + '"]'); if (!box) return;
+    const orgs = (S.L && S.L.orgs) || [];
+    box.innerHTML = '<div class="ig-row"><label style="flex:1">Co-workers (user no., comma separated) <input id="igSU" style="width:100%" value="' + esc(g.share.users.map(u => u.no).join(', ')) + '" placeholder="e.g. GCL-U0007, GCL-U0012"></label></div>'
+      + (orgs.length ? '<div class="ig-row ig-small">Share with everybody in my lab: ' + orgs.map(o => '<label><input type="checkbox" data-so="' + esc(o.id) + '"' + (g.share.orgs.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + esc(o.name) + '</label>').join(' ') + '</div>' : '')
+      + '<div class="ig-row"><button type="button" class="ig-btn" id="igSSave">👥 Save sharing</button><span class="ig-small">Co-workers can run and copy the group, not change it. Leave empty to stop sharing.</span></div>';
+    el('igSSave').onclick = async () => {
+      try { S.L = await srv('apiIgShare', g.id, el('igSU').value, Array.from(box.querySelectorAll('[data-so]')).filter(c => c.checked).map(c => c.dataset.so)); draw(); say('Sharing saved.'); }
+      catch (e) { say(errTxt(e), true); }
+    };
+  }
+  el('igNew').onclick = () => editor(null);
+
+  // ------------------------------------------------ run a check
+  const b64Of = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => bad(new Error('The file could not be read.')); r.readAsDataURL(f); });
+  el('igRun').onclick = async () => {
+    const f = el('igDoc').files[0], g = el('igRunG').value, extra = el('igExtra').value.trim();
+    if (!f) { st('Choose the Word report (.docx) first.', 'warn'); return; }
+    if (!/\.docx$/i.test(f.name)) { st('Only Word .docx reports can be checked.', 'warn'); return; }
+    if (f.size > 25 * 1024 * 1024) { st('The report is larger than 25 MB.', 'warn'); return; }
+    if (!g && !extra) { st('Choose an instruction group or write the instructions.', 'warn'); return; }
+    if (typeof ROLE !== 'undefined' && ROLE !== 'admin' && window.AIGATE && !AIGATE.ok()) { AIGATE.ask(); return; }
+    const b = el('igRun'); b.disabled = true;
+    try {
+      st('Reading the report…'); const b64 = await b64Of(f);
+      st('Starting the Claude session…');
+      const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra });
+      S.job = r.id; S.seen = 0; log('Claude session started – job ' + r.id);
+      st('The Claude session is checking the report (job ' + r.id + ') – this takes a few minutes. You can keep working; the files appear in "My instruction checks".', 'ok');
+      jobs(); poll();
+    } catch (e) { st('Not started: ' + errTxt(e), 'warn'); if (/AILOCK/.test(errTxt(e)) && window.AIGATE) AIGATE.ask(); }
+    finally { b.disabled = false; }
+  };
+  function poll() {
+    clearTimeout(S.t); if (!S.job) return;
+    S.t = setTimeout(async () => {
+      try {
+        const j = await srv('apiCcJob', S.job, false);
+        (j.notes || []).slice(S.seen).forEach(n => log('Claude: ' + n.t)); S.seen = (j.notes || []).length;
+        if (j.st === 'done') { st('✅ Check ready – ' + ((j.result && j.result.fixes) || []).length + ' problem(s). Download the files below.', 'ok'); S.job = ''; jobs(); return; }
+        if (j.st === 'error') { st('The Claude session could not finish – see the log.', 'warn'); S.job = ''; jobs(); return; }
+      } catch (e) { log('Status: ' + errTxt(e)); }
+      poll();
+    }, 20000);
+  }
+  const SL = { starting: '⏳ starting', sent: '⏳ waiting for Claude', working: '🧑‍💻 checking', done: '✅ ready', error: '❌ error' };
+  async function jobs() {
+    let L = []; try { L = (await srv('apiCcMine')).filter(x => x.mode === 'instr'); } catch (e) { return; }
+    const box = el('igJobs');
+    if (!L.length) { box.innerHTML = 'No instruction check yet.'; return; }
+    box.innerHTML = '<table><tr><th>Report</th><th>Status</th><th>Files</th></tr>' + L.map(x => '<tr><td><b>' + esc(x.file) + '</b><br><span class="ig-small">' + esc(x.id) + ' · ' + esc(new Date(x.at).toLocaleString()) + (x.session ? ' · <a target="_blank" rel="noopener" href="' + esc(x.session) + '">session ↗</a>' : '') + '</span></td>'
+      + '<td>' + (SL[x.st] || esc(x.st)) + (x.st === 'done' ? '<br><span class="ig-small">' + x.nFix + ' problem(s)</span>' : '') + '</td>'
+      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> <button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>' : '–') + '</td></tr>').join('') + '</table>';
+    box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => getFile(b.dataset.j, b.dataset.f, b));
+    const fin = S.job && L.find(x => x.id === S.job && /^(done|error)$/.test(x.st)); if (fin) { st(fin.st === 'done' ? '✅ Check ready – ' + fin.nFix + ' problem(s). Download the files below.' : 'The Claude session could not finish.', fin.st === 'done' ? 'ok' : 'warn'); S.job = ''; clearTimeout(S.t); }
+    const run = L.find(x => /^(sent|working|starting)$/.test(x.st)); if (run && !S.job) { S.job = run.id; S.seen = 0; poll(); }
+  }
+  async function getFile(id, which, b) {
+    b.disabled = true;
+    try {
+      const r = await srv('apiCcFile', id, which), u8 = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: r.type })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { say(errTxt(e), true); }
+    finally { b.disabled = false; }
+  }
+})();
+</script>
+
 <!-- =====================================================================================
 v3.6.1 – IS 302 (Part 1) "Report check" (added to the IS 302 page only, after the other modules)
 Third toggle next to "Report tool" and "Learning Academy". Upload the Word report (BIS IS 302 (Part 1) TRF):
