@@ -7979,10 +7979,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const S = { L: null, sel: '', edit: null, file: null, job: '', seen: 0, t: 0 };
 
   const view = document.createElement('main'); view.id = 'igView'; view.hidden = true;
-  view.innerHTML = '<div class="ig-card"><h2>📝 Instruction check</h2><p class="ig-small" style="margin:0">Save your own instructions as groups (Instruction group 1, 2 …) in Hinglish or English, share them with co-workers, and let a Claude session (claude.ai – no credits) check any Word report against them. You get the <b>whole report with every problem highlighted and numbered [#1], [#2] …</b> and a separate <b>PDF</b> that says on which page each problem is, what it should be and why.</p></div>'
+  view.innerHTML = '<div class="ig-card"><h2>📝 Instruction check</h2><p class="ig-small" style="margin:0">Save your own instructions as groups (Instruction group 1, 2 …) in Hinglish or English, share them with co-workers, and let a Claude session (claude.ai – no credits) check any Word or PDF report against them. You get the <b>whole report with every problem highlighted and numbered [#1], [#2] …</b> and a separate <b>PDF</b> that says on which page each problem is, what it should be and why.</p></div>'
     + '<div class="ig-card"><h3>1. Instruction groups</h3><div id="igMine"></div><div id="igShared"></div><div class="ig-row"><button type="button" class="secondary ig-btn" id="igNew">➕ New instruction group</button></div><div id="igEd"></div></div>'
     + '<div class="ig-card"><h3>2. Check a report</h3>'
-    + '<div class="ig-row"><label>Word report (.docx) <input type="file" id="igDoc" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label></div>'
+    + '<div class="ig-row"><label>Test report (Word .docx or PDF) <input type="file" id="igDoc" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label></div>'
     + '<div class="rkd" id="igDocs" hidden></div>'
     + '<div class="ig-row"><label>Instruction group <select id="igRunG"></select></label><label>Standard <select id="igStd"><option value="62368">IS/IEC 62368-1</option><option value="13252">IS 13252 (Part 1)</option><option value="4250">IS 4250</option><option value="302">IS 302 (Part 1)</option></select></label></div>'
     + '<textarea id="igExtra" rows="3" placeholder="More instructions only for this check (optional, one per line – Hinglish or English)"></textarea>'
@@ -8088,14 +8088,15 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     DOC.busy--; drawDocs();
   }
   el('igStd').addEventListener('change', drawDocs);
-  async function factsOf(f) { try { if (el('igStd').value !== '62368' || !window.RCK || !window.RCKASK) return null; const M = await RCK.openReport(f); return RCKASK.facts(RCK.buildD(RCK.extract(M), null)); } catch (e) { return null; } } // for the answer memory
+  async function factsOf(f) { try { if (el('igStd').value !== '62368' || !window.RCK || !window.RCKASK) return null; const p = /\.pdf$/i.test(f.name), M = await (p ? RCK.openPdfReport : RCK.openReport)(f); return RCKASK.facts(RCK.buildD((p ? RCK.extractPdf : RCK.extract)(M), null)); } catch (e) { return null; } } // for the answer memory
 
   // ------------------------------------------------ run a check
   const b64Of = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => bad(new Error('The file could not be read.')); r.readAsDataURL(f); });
   el('igRun').onclick = async () => {
     const f = el('igDoc').files[0], g = el('igRunG').value, extra = el('igExtra').value.trim();
-    if (!f) { st('Choose the Word report (.docx) first.', 'warn'); return; }
-    if (!/\.docx$/i.test(f.name)) { st('Only Word .docx reports can be checked.', 'warn'); return; }
+    if (!f) { st('Choose the report (Word .docx or PDF) first.', 'warn'); return; }
+    const isPdf = /\.pdf$/i.test(f.name);
+    if (isPdf ? !window.PDFREP : !/\.docx$/i.test(f.name)) { st('Choose the report as Word (.docx) or PDF. An old .doc file: open it in Word and save it as .docx or PDF.', 'warn'); return; }
     if (f.size > 25 * 1024 * 1024) { st('The report is larger than 25 MB.', 'warn'); return; }
     if (DOC.busy) { st('The documents are still being read – try again in a moment.', 'warn'); return; }
     const D = docList(), docs = D.map(d => '<document kind="' + d.kind + '" file="' + d.f.name + '">\n' + (d.text ? d.text.slice(0, Math.max(4000, Math.floor(150000 / D.length))) : '(not readable – picture or scanned file)') + '\n</document>').join('\n').slice(0, 160000);
@@ -8104,9 +8105,9 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (typeof ROLE !== 'undefined' && ROLE !== 'admin' && window.AIGATE && !AIGATE.ok()) { AIGATE.ask(); return; }
     const b = el('igRun'); b.disabled = true;
     try {
-      st('Reading the report…'); const b64 = await b64Of(f);
+      st('Reading the report…'); const b64 = await b64Of(f), P = isPdf ? await PDFREP.read(f) : null;
       st('Starting the Claude session…');
-      const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra, docs, docNames: D.map(d => d.kind + ': ' + d.f.name).join('; '), facts: await factsOf(f) });
+      const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra, kind: isPdf ? 'pdf' : '', lines: P ? P.lines : null, docs, docNames: D.map(d => d.kind + ': ' + d.f.name).join('; '), facts: await factsOf(f) });
       S.job = r.id; S.seen = 0; log('Claude session started – job ' + r.id);
       st('The Claude session is checking the report (job ' + r.id + ') – this takes a few minutes. You can keep working; the files appear in "My instruction checks".', 'ok');
       jobs(); poll();
@@ -8132,16 +8133,22 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (!L.length) { box.innerHTML = 'No instruction check yet.'; return; }
     box.innerHTML = '<table><tr><th>Report</th><th>Status</th><th>Files</th></tr>' + L.map(x => '<tr><td><b>' + esc(x.file) + '</b><br><span class="ig-small">' + esc(x.id) + ' · ' + esc(new Date(x.at).toLocaleString()) + (x.session ? ' · <a target="_blank" rel="noopener" href="' + esc(x.session) + '">session ↗</a>' : '') + '</span></td>'
       + '<td>' + (SL[x.st] || esc(x.st)) + (x.st === 'done' ? '<br><span class="ig-small">' + x.nFix + ' problem(s)</span>' : '') + '</td>'
-      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> <button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>' + (window.RCKASK && RCKASK.ready() ? ' <button type="button" class="secondary ig-btn" data-sv="' + esc(x.id) + '">💾 Save + ask</button>' : '') : '–') + '</td></tr>').join('') + '</table>';
-    box.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await RCKASK.fromJob(b.dataset.sv); } catch (e) { say(errTxt(e), true); } b.disabled = false; });
-    box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => getFile(b.dataset.j, b.dataset.f, b));
+      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> ' + (x.pdf ? '' : '<button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>') + (window.RCKASK && RCKASK.ready() ? ' <button type="button" class="secondary ig-btn" data-sv="' + esc(x.id) + '">💾 Save + ask</button>' : '') : '–') + '</td></tr>').join('') + '</table>';
+    box.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { b.disabled = true; try { const x = L.find(y => y.id === b.dataset.sv); await RCKASK.fromJob(x.id, x.pdf ? await b64Of(new Blob([(await markPdf(x.id)).bytes])) : ''); } catch (e) { say(errTxt(e), true); } b.disabled = false; });
+    box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => getFile(b.dataset.j, b.dataset.f, b, (L.find(y => y.id === b.dataset.j) || {}).pdf));
     const fin = S.job && L.find(x => x.id === S.job && /^(done|error)$/.test(x.st)); if (fin) { st(fin.st === 'done' ? '✅ Check ready – ' + fin.nFix + ' problem(s). Download the files below.' : 'The Claude session could not finish.', fin.st === 'done' ? 'ok' : 'warn'); S.job = ''; clearTimeout(S.t); }
     const run = L.find(x => /^(sent|working|starting)$/.test(x.st)); if (run && !S.job) { S.job = run.id; S.seen = 0; poll(); }
   }
-  async function getFile(id, which, b) {
+  async function markPdf(id) {   // PDF report: the marks are drawn into the original PDF here
+    const j = await srv('apiCcJob', id, true); if (!j.b64) throw new Error(j.docErr || 'The report copy was not found.');
+    const F = (j.result && j.result.fixes) || [], m = await PDFREP.mark(Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)), F); m.all = F.length; m.name = String(j.file).replace(/\.pdf$/i, '') + ' - marked.pdf'; return m;
+  }
+  async function getFile(id, which, b, pdf) {
     b.disabled = true;
     try {
-      const r = await srv('apiCcFile', id, which), u8 = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0));
+      let r, u8;
+      if (pdf && which === 'markedPdf') { const m = await markPdf(id); u8 = m.bytes; r = { type: 'application/pdf', name: m.name }; if (m.n < m.all) say((m.all - m.n) + ' problem(s) could not be placed in the PDF – see the list of problems.'); }
+      else { r = await srv('apiCcFile', id, which); u8 = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)); }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: r.type })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
     } catch (e) { say(errTxt(e), true); }
     finally { b.disabled = false; }
@@ -9747,7 +9754,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     return I;
   }
   q('rckChkOpen').onclick = () => { VIEW = 'chk'; showView(); const b = q('rckChk'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  window.RCK = { extract, buildD, openReport, renderDoc, state: () => ST, open: openRck, checklist: CHK };
+  window.RCK = { extract, extractPdf, buildD, openReport, openPdfReport, renderDoc, state: () => ST, open: openRck, checklist: CHK };
 })();
 </script>
 
@@ -10473,7 +10480,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const facts = D => { const T0 = D.tip || {}, on = o => Object.keys(o || {}).filter(k => o[k]).sort().join(', '); return { cls: T0.cls || '', ptype: D.ptype || '', conn: on(T0.conn), out: (D.outputs || []).map(o => o.V + 'V ' + o.I + 'A').join('; ') }; };
   window.RCKASK = {
     place, facts, ready: () => ON === true,
-    async fromJob(id) { show(await srv('apiRqFromJob', id)); ask.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { await load(); } catch (e) { } },   // Instruction check → saved report
+    async fromJob(id, file) { show(await srv('apiRqFromJob', id, file || '')); ask.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { await load(); } catch (e) { } },   // Instruction check → saved report
     fresh() { F = null; CUR = null; DRAFT = ''; const o = q('rqQ'); if (o) o.value = ''; clearTimeout(T); draw(); },   // another report is being checked
     file(blob, fileName, S, x) {   // after "Report with marks / comments" was made
       const D = S.D || {};
@@ -10499,6 +10506,61 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (typeof TOKEN === 'undefined' || !TOKEN) return;
     try { await load(); } catch (e) { return; } if (ON && L.pending !== undefined) setTimeout(adm, 2500);
   })();
+})();
+</script>
+
+<!-- v3.13.0 PdfMark – PDF reports in the Instruction check: PDFREP.read() gives the text lines with their addresses ([L12], page marks),
+     PDFREP.mark() draws the numbered problems [#n] into the original PDF. Both run in the browser; the same PDF always gives the same addresses. -->
+<script>
+(function () {
+  if (window.PDFREP) return;
+  const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', JS = (typeof PDFJS === 'string' && PDFJS) || 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/';
+  async function pdfLib() { if (window.PDFLib) return PDFLib; await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => bad(new Error('The PDF tool could not be loaded – check the internet connection.')); document.head.appendChild(s); }); return PDFLib; }
+  async function load(bytes) { const P = await pdfLib(), doc = await P.PDFDocument.load(bytes.slice(), { ignoreEncryption: true, updateMetadata: false }); if (doc.isEncrypted) throw new Error('This PDF is protected (encrypted). Save it without protection, or use the Word file.'); return { P, doc }; }
+  async function lines(bytes) {
+    const lib = await import(JS + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = JS + 'pdf.worker.min.mjs';
+    const pdf = await lib.getDocument({ data: bytes.slice() }).promise, L = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), R = [];
+      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = lib.Util.transform(vp.transform, i.transform); return { s: i.str.replace(/\s+/g, ' '), x: t[4], y: t[5], w: i.width || 0, m: i.transform }; });
+      it.sort((a, b) => a.y - b.y || a.x - b.x);
+      it.forEach(i => { let l = null; for (let k = R.length - 1; k >= 0 && k >= R.length - 8; k--) if (Math.abs(R[k].y - i.y) < 2.6) { l = R[k]; break; } if (l) l.it.push(i); else R.push({ pg: p, y: i.y, it: [i] }); });
+      R.forEach(l => {   // text of the line; every item remembers where it stands in it (at … to)
+        l.it.sort((a, b) => a.x - b.x); let s = '', end = -1e9;
+        l.it.forEach(i => { const gap = i.x - end; if (s) s = s.replace(/ $/, '') + (gap > 9 ? ' | ' : gap > 1.2 || / $/.test(s) || /^ /.test(i.s) ? ' ' : ''); i.at = s.length; i.s = i.s.trim(); s += i.s; i.to = s.length; end = i.x + i.w; });
+        l.text = s; L.push(l);
+      });
+      pg.cleanup();
+    }
+    const n = pdf.numPages; await pdf.destroy(); return { L, n };
+  }
+  window.PDFREP = {
+    async read(file) {   // → { lines: ['=== page 1 ===', '[L0] …'], pages }
+      const b = new Uint8Array(await file.arrayBuffer()); await load(b);
+      const r = await lines(b), out = []; let p = 0;
+      r.L.forEach((l, i) => { if (l.pg !== p) { p = l.pg; out.push('=== page ' + p + ' ==='); } out.push('[L' + i + '] ' + l.text); });
+      if (r.L.reduce((a, l) => a + l.text.length, 0) < 200) throw new Error('No text was found in this PDF (scanned pages or pictures). Use the Word file or a PDF saved from Word.');
+      return { lines: out, pages: r.n };
+    },
+    async mark(bytes, fixes) {   // → { bytes, n } n = problems marked
+      const { P, doc } = await load(bytes), { L } = await lines(bytes), font = await doc.embedFont(P.StandardFonts.HelveticaBold), pages = doc.getPages(), used = {}; let n = 0;
+      fixes.forEach((f, k) => {
+        const no = f.no || k + 1, find = String(f.find || ''), m = /^L(\d+)$/.exec(f.ref || ''); let l = m && L[+m[1]], at = l && find ? l.text.indexOf(find) : -1;
+        if (at < 0 && find) { const h = L.filter(x => x.text.indexOf(find) >= 0); if (h.length === 1) { l = h[0]; at = l.text.indexOf(find); } }
+        if (!l) return; const to = at < 0 ? l.text.length : at + find.length; if (at < 0) at = 0;
+        const pg = pages[l.pg - 1]; let last = null;
+        l.it.forEach(i => {
+          if (i.to <= at || i.at >= to) return; const len = Math.max(1, i.to - i.at), a = Math.max(0, at - i.at) / len, z = Math.min(len, to - i.at) / len, t = i.m;
+          const d = Math.hypot(t[0], t[1]) || 1, u = [t[0] / d, t[1] / d], up = [t[2], t[3]], q = (s, v) => [t[4] + u[0] * i.w * s + up[0] * v, t[5] + u[1] * i.w * s + up[1] * v], c = [q(a, -0.25), q(z, -0.25), q(a, 0.95), q(z, 0.95)];
+          const x0 = Math.min(...c.map(v => v[0])), x1 = Math.max(...c.map(v => v[0])), y0 = Math.min(...c.map(v => v[1])), y1 = Math.max(...c.map(v => v[1]));
+          pg.drawRectangle({ x: x0, y: y0, width: Math.max(2, x1 - x0), height: Math.max(2, y1 - y0), color: P.rgb(1, 0.9, 0), opacity: 0.4 }); last = { p: q(z, 0.6), u };
+        });
+        if (!last) return; const key = l.pg + '|' + last.p.map(Math.round).join(), sh = used[key] || 0, lab = '[#' + no + ']'; used[key] = sh + font.widthOfTextAtSize(lab, 7) + 1;
+        pg.drawText(lab, { x: last.p[0] + last.u[0] * (1 + sh), y: last.p[1] + last.u[1] * (1 + sh), size: 7, font, color: P.rgb(0.8, 0, 0), rotate: P.radians(Math.atan2(last.u[1], last.u[0])) }); n++;
+      });
+      return { bytes: await doc.save(), n };
+    }
+  };
 })();
 </script>
 
