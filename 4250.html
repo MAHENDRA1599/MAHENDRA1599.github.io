@@ -5573,6 +5573,19 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 #igView .ig-btn{padding:4px 10px;font-size:13px}
 #igCmp.open{width:min(1760px,calc(100vw - 32px));box-sizing:border-box;margin-left:50%;transform:translateX(-50%)}
 #igCmp:fullscreen{width:100%;margin:0;transform:none;overflow:auto;border-radius:0}
+@media (min-width:900px) and (min-height:480px){   /* v3.14.1: full screen = everything on one screen, only the boxes scroll */
+#igCmp:fullscreen{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding:8px 12px;border:0}
+#igCmp:fullscreen>h3{display:none}#igCmp:fullscreen .ig-row{margin:2px 0}
+#igCmp:fullscreen #igNos{flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:4px}#igCmp:fullscreen #igNos>*{flex:none}
+#igCmp:fullscreen #igPanes{flex:1;min-height:0;margin-top:4px;grid-template-columns:none;grid-template-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(360px,1fr);overflow-x:auto}
+#igCmp:fullscreen .ig-pane{height:auto;min-height:0}#igCmp:fullscreen .ig-pane .t{padding:3px 8px}
+#igCmp:fullscreen #igQna{flex:none}
+#igCmp:fullscreen .rq{margin:8px 0 0;padding:8px 12px;display:grid;grid-template-columns:minmax(0,3fr) minmax(320px,2fr);column-gap:16px;align-content:start;max-height:36vh;overflow:auto;box-shadow:none}
+#igCmp:fullscreen .rq>*{grid-column:2;justify-self:start}#igCmp:fullscreen .rq h3{margin:0}#igCmp:fullscreen .rq .h{margin:0!important}#igCmp:fullscreen .rq .r{margin-top:4px}
+#igCmp:fullscreen .rq textarea{min-height:44px;height:44px;margin-top:4px}#igCmp:fullscreen .rq-t{max-height:120px}
+#igCmp:fullscreen .rq-qa{grid-column:1;grid-row:1/span 12;justify-self:stretch;height:0;min-height:100%;overflow:auto;margin:0}#igCmp:fullscreen .rq-qa>div:first-child{border-top:0;padding-top:0}
+#igCmp:fullscreen .rq-qa:empty::before{content:'Your questions and the answers appear here.';color:#5f6670;font-size:13px}
+}
 #igPanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:10px;margin-top:8px}
 .ig-pane{border:1px solid #d9e1ea;border-radius:8px;overflow:hidden;min-width:0;display:flex;flex-direction:column;height:78vh;min-height:420px}
 .ig-pane .t{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#eef3f8;font-size:13px}.ig-pane .t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5777,8 +5790,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     el('igFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('igCmp').requestFullscreen && el('igCmp').requestFullscreen().catch(() => { });
     const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" title="Page ' + f.page + (f.t ? ' – ' + esc(f.t) : '') + '">#' + f.no + '</button>').join('') : '';
     el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
-    panes();
+    fullTx(); panes();
   }
+  const fullTx = () => { const b = el('igFull'); if (b) b.textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; };
+  document.addEventListener('fullscreenchange', fullTx);
   function get(k) {   // file of a view, read once
     if (V.data[k]) return V.data[k]; const I = V.info;
     const p = (k === 'marked' && I.kind === 'pdf' && I.ref[0] !== 'R' ? markPdf(I.ref) : srv('apiIgViewFile', I.ref, k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
@@ -6151,7 +6166,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const open = () => HOST === 'ig' ? J : F;   // the checked report that is not saved yet
   const st = (t, bad) => { const s = q('rqSt'); if (s) { s.textContent = t || ''; s.className = bad ? 'bad' : ''; } };
   const b64 = async bl => { const u = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  const fail = e => { st(msg(e), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) AIGATE.ask(); };
+  const fail = e => { st(msg(e), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) { if (document.fullscreenElement) document.exitFullscreen(); AIGATE.ask(); } };
 
   async function load() { try { L = await srv('apiRqList'); ON = true; } catch (e) { if (/Unknown function|not a function/i.test(msg(e))) { ON = false; return; } throw e; } drawList(); }
   // ---------------------------------------------------------------- my checked reports
