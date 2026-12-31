@@ -1928,7 +1928,7 @@ b.push(['h4', '🧰 Equipment needed', '🧰 ज़रूरी इक्वि�
   let HOME = null, TAB = 'dash', SUB = null, LESSON = null, QUIZ = null, EXAM = null, examTimer = null, ADMIN = null;
   const isAdmin = () => typeof ROLE !== 'undefined' && ROLE === 'admin';
   document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('ac-shot') || !d.open || d.dataset.ok) return; d.dataset.ok = '1'; const box = d.querySelector('.ac-shotb'); box.textContent = T('Loading…', 'लोड हो रहा है…');
-    srv('apiAcadShot', d.dataset.shot).then(u => { const im = new Image(); im.alt = 'IS/IEC 62368-1 : 2023'; im.loading = 'lazy'; im.style.cssText = 'max-width:100%;height:auto;display:block;background:#fff'; im.src = u; box.textContent = ''; box.appendChild(im); }).catch(() => { d.dataset.ok = ''; box.textContent = T('Could not load. Close and open again.', 'लोड नहीं हुआ। बंद करके फिर खोलें।'); }); }, true);
+    srv('apiAcadShot', d.dataset.shot).then(u => { const im = new Image(); im.alt = (typeof STD_T !== 'undefined' && STD_T[COURSE]) || 'Standard'; im.loading = 'lazy'; im.style.cssText = 'max-width:100%;height:auto;display:block;background:#fff'; im.src = u; box.textContent = ''; box.appendChild(im); }).catch(() => { d.dataset.ok = ''; box.textContent = T('Could not load. Close and open again.', 'लोड नहीं हुआ। बंद करके फिर खोलें।'); }); }, true);
   const TABS = () => [['dash', T('My progress', 'मेरी प्रगति')], ['course', T('Course', 'कोर्स')], ['tests', T('Test guide', 'टेस्ट गाइड')], ['equip', T('Equipment', 'इक्विपमेंट')], ['audit', T('Audit kit', 'ऑडिट किट')], ['exam', T('Final exam & certificate', 'फ़ाइनल परीक्षा व सर्टिफिकेट')], ['verify', T('Verify', 'सत्यापन')]].concat(isAdmin() ? [['learners', T('Learners', 'लर्नर्स')]] : []);
   function renderShell() {
     el('acTitle').textContent = LT(C.title);
@@ -5783,6 +5783,62 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 })();
 </script>
 
+<!-- v3.10.0 LearnMenu – the "Learn" pages (apiLearnFiles / apiLearnHtml) in the standard menu of the IS 13252, IS 4250 and
+     IS 302 pages too (the IS/IEC 62368-1 page has its own copy in Index.html). Opens the page in a dialog. -->
+<style>
+.lmDlg{width:min(1200px,calc(100% - 16px));height:calc(100vh - 24px);max-height:calc(100vh - 24px);padding:0;border:0;border-radius:14px;display:none;flex-direction:column;overflow:hidden}
+.lmDlg[open]{display:flex}
+.lmDlg .lmh{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#0b2545;color:#fff}
+.lmDlg .lmh b{flex:1}
+.lmDlg .lmh button{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+.lmDlg .lmb{flex:1;min-height:0;position:relative}
+.lmDlg iframe{border:0;width:100%;height:100%;display:block;background:#fff}
+.lmDlg .lml{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5b6b7f}
+.stdnav a.lmlink{display:inline-block;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:700;color:#ffe9a8;text-decoration:none;cursor:pointer}
+</style>
+<script>
+(function () {
+  if (typeof PAGE_STD === 'undefined' || String(PAGE_STD) === '62368' || typeof srv !== 'function') return;
+  if (/client\.html|learn-|lms/.test(location.pathname)) return;
+  let LIST = [], done = false; const CACHE = {};
+  const d = document.createElement('dialog'); d.className = 'lmDlg';
+  d.innerHTML = '<div class="lmh"><b id="lmT">📘 Learn</b><button type="button" id="lmNew">Open in a new tab</button><button type="button" id="lmX">✕ Close</button></div><div class="lmb"><div class="lml" id="lmL">Loading…</div><iframe id="lmF" title="Learning page"></iframe></div>';
+  document.body.appendChild(d);
+  d.querySelector('#lmX').onclick = () => d.close();
+  async function open(id) {
+    const f = LIST.find(x => x.id === id) || { label: 'Learning page' };
+    d.querySelector('#lmT').textContent = '📘 ' + f.label; const L = d.querySelector('#lmL'), F = d.querySelector('#lmF'); L.hidden = false; L.textContent = 'Loading…'; F.removeAttribute('srcdoc');
+    if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+    try { const h = CACHE[id] || (CACHE[id] = await srv('apiLearnHtml', id)); F.srcdoc = h; L.hidden = true;
+      d.querySelector('#lmNew').onclick = () => { try { window.open(URL.createObjectURL(new Blob([h], { type: 'text/html' })), '_blank'); } catch (e) { } };
+    } catch (e) { L.textContent = 'Could not load: ' + String((e && e.message) || e).replace(/^Error:\s*/, ''); }
+  }
+  function put() {
+    // only the English pages that are for every standard (the Hinglish IS/IEC 62368-1 page stays on that page)
+    const items = LIST.filter(x => /all standards/i.test(x.label)); if (!items.length) return true;
+    const sel = document.getElementById('acStdSel');
+    if (sel) {
+      if (sel.querySelector('optgroup[data-lm]')) return true;
+      const og = document.createElement('optgroup'); og.label = 'Learn'; og.dataset.lm = '1';
+      items.forEach(f => { const o = document.createElement('option'); o.value = 'learn:' + f.id; o.textContent = '📘 ' + f.label; og.appendChild(o); });
+      sel.appendChild(og);
+      sel.addEventListener('change', () => { if (/^learn:/.test(sel.value)) { const id = sel.value.slice(6); sel.value = String(PAGE_STD); open(id); } });
+      return true;
+    }
+    const sn = document.querySelector('.stdnav'); if (!sn) return false;
+    if (sn.querySelector('.lmlink')) return true;
+    items.forEach(f => { const a = document.createElement('a'); a.className = 'lmlink'; a.textContent = '📘 ' + f.label; a.onclick = e => { e.preventDefault(); open(f.id); }; sn.appendChild(a); });
+    return true;
+  }
+  async function init() {
+    if (done || typeof TOKEN === 'undefined' || !TOKEN) return; done = true;
+    try { LIST = await srv('apiLearnFiles'); } catch (e) { done = false; return; }
+    let n = 0; const t = setInterval(() => { if (put() || ++n > 20) clearInterval(t); }, 1000); put();
+  }
+  setInterval(init, 2000); setTimeout(init, 800);
+})();
+</script>
+
 <!-- =====================================================================================
 v3.6.1 – IS 302 (Part 1) "Report check" (added to the IS 302 page only, after the other modules)
 Third toggle next to "Report tool" and "Learning Academy". Upload the Word report (BIS IS 302 (Part 1) TRF):
@@ -6002,6 +6058,7 @@ report numbers and template placeholders are checked;
     // e) class consistency
     if (/^Class II$|^Class III$/.test(D.cls)) { const ep = F.order.filter(c => /^EL1521-/.test(c) && !/-00(#\d+)?$/.test(c) && F.rows[c].v === 'P'); if (ep.length) add('err', 'cls', ep[0] + ' · ' + F.rows[ep[0]].at, D.cls + ' appliance but provision for earthing (Clause 27) is P in ' + ep.length + ' row(s)', 'Clause 27 rows are N/A for ' + D.cls + ' (except functional earth / class II construction).'); }
     if (F.fail === undefined) F.fail = F.order.filter(c => F.rows[c].v === 'F').length;
+    if (window.RCKDOCS) try { RCKDOCS.reportCheck(add, (M.head || '') + ' ' + (M.paras || []).join(' ') + ' ' + (M.rows || []).map(r => (r.cells || []).join(' ')).join(' ')); } catch (e) { console.error(e); } // v3.10.0: additional documents
     return { list: out, same, cmp };
   }
 
@@ -6088,7 +6145,7 @@ report numbers and template placeholders are checked;
     ST.EXP = await srv('apiRck302Expected', ST.D);
     step('Comparing…'); ST.R = runChecks(ST.M, ST.F, ST.D, ST.EXP); render();
   }
-  const CATS = [['all', 'All'], ['cls', 'Clause rows'], ['na', 'Reasons / observations'], ['sum', 'Test summary'], ['tbl', 'Test tables'], ['page', 'Pages 1–2'], ['ai', 'Checklist (AI)']];
+  const CATS = [['all', 'All'], ['cls', 'Clause rows'], ['na', 'Reasons / observations'], ['sum', 'Test summary'], ['tbl', 'Test tables'], ['page', 'Pages 1–2'], ['docs', 'Additional documents'], ['ai', 'Checklist (AI)']];
   const SEVL = { err: 'Error', warn: 'Warning', info: 'Info' };
   function render() {
     q('r3Out').hidden = false; const L = ST.R.list.concat(ST.AI || []), ne = L.filter(x => x.sev === 'err').length, nw = L.filter(x => x.sev === 'warn').length, ni = L.filter(x => x.sev === 'info').length;
@@ -6119,13 +6176,182 @@ report numbers and template placeholders are checked;
     q('r3AiGo').disabled = true; st.className = 'status'; st.innerHTML = '<span class="r3-busy"></span>Claude is reading the report…';
     try {
       const D = ST.D, inputs = [D.pname, D.ratedV, D.ratedP + ' W', D.cls, D.atype, D.install, 'supply ' + D.attach, D.ip, 'features: ' + Object.keys(D.feat || {}).join(', ')].join('; ');
-      const r = await srv('apiRckAi', { name: ST.M.name, text: reportText(), inputs, items, std: '302' });
+      const r = await srv('apiRckAi', { name: ST.M.name, text: reportText(), inputs: inputs + (window.RCKDOCS && RCKDOCS.list().length ? '; additional documents: ' + RCKDOCS.summary() : ''), docs: window.RCKDOCS ? RCKDOCS.aiText() : '', items, std: '302' });
       const by = {}; items.forEach(x => by[x.id] = x.text);
       ST.AI = (r.results || []).map(x => ({ id: 'ai' + x.id, sev: x.status === 'fail' ? 'err' : x.status === 'unclear' ? 'warn' : 'info', cat: 'ai', at: x.ref || 'whole report', t: (x.status === 'fail' ? '✗ ' : x.status === 'pass' ? '✓ ' : x.status === 'na' ? 'N/A · ' : '? ') + by[x.id], d: x.finding + (x.why ? ' – ' + x.why : ''), rep: x.quote || undefined }));
       q('r3AiOut').innerHTML = ''; CAT = 'ai'; render(); st.className = 'status ok'; st.textContent = 'Done (' + (r.model || 'Claude') + (r.cached ? ', cached' : '') + ') – see “Checklist (AI)” above.';
     } catch (e) { st.className = 'status warn'; st.textContent = errText(e); }
     finally { q('r3AiGo').disabled = false; }
   };
+})();
+</script>
+
+<!-- v3.10.0 RckDocs – Report check: optional additional documents (adapter / battery report, LCD panel, transformer, inductor datasheet …).
+     Shown on the IS/IEC 62368-1 Report check (.rck-up) and the IS 302 (Part 1) Report check (#r3Drop). Several files per kind.
+     Green = added, red = not added. Before "Check report" the member confirms which documents are added (nothing is required).
+     The files are read on this computer only (PDF text with pdf.js, Word .docx text); nothing is stored. The text is used for
+     the CCL comparison (62368-1) and is sent with the Checklist (AI) request (apiRckAi, field docs). -->
+<style>
+.rkd{margin:14px 0 4px;padding:12px 14px;border:1px dashed var(--line,#cdd7e3);border-radius:12px;background:var(--card,#fff)}
+.rkd h4{margin:0 0 2px;font-size:15px}
+.rkd .rkd-h{font-size:12.5px;color:var(--muted,#5b6b7f);margin:0 0 8px}
+.rkd-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.rkd-i{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line,#dbe3ec);border-radius:10px;background:var(--bg,#f7f9fc)}
+.rkd-d{flex:0 0 12px;height:12px;border-radius:50%;margin-top:4px;background:#d64545;box-shadow:0 0 0 3px #d6454522}
+.rkd-i.on .rkd-d{background:#1f9d55;box-shadow:0 0 0 3px #1f9d5522}
+.rkd-i.on{border-color:#1f9d5566}
+.rkd-b{flex:1;min-width:0}
+.rkd-b b{display:block;font-size:13.5px}
+.rkd-b small{display:block;font-size:12px;color:var(--muted,#5b6b7f);overflow-wrap:anywhere}
+.rkd-b .rkd-f{margin-top:3px}
+.rkd-b .rkd-f span{display:inline-flex;gap:4px;align-items:center;font-size:12px;background:#1f9d5514;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0}
+.rkd-b .rkd-f span button{border:0;background:none;cursor:pointer;color:#a33;padding:0 2px;font-size:13px;line-height:1}
+.rkd-a{font-size:12.5px;cursor:pointer;color:var(--acc,#0f6cbd);white-space:nowrap}
+.rkd-a input{display:none}
+.rkd-sum{font-size:12.5px;margin-top:8px;color:var(--muted,#5b6b7f)}
+.rkd-m{position:fixed;inset:0;background:#0007;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.rkd-m>div{background:var(--card,#fff);color:var(--ink,#14202e);max-width:520px;width:100%;border-radius:14px;padding:18px 20px;box-shadow:0 10px 40px #0005}
+.rkd-m h3{margin:0 0 8px}
+.rkd-m ul{margin:6px 0 12px 0;padding:0;list-style:none}
+.rkd-m li{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:14px}
+.rkd-m .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+</style>
+<script>
+(function () {
+  if (window.RCKDOCS) return;
+  const esc = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // kinds of additional documents; re = parts of the CCL (table 4.1.2) this kind belongs to
+  const KINDS = {
+    '62368': [
+      { k: 'adapter', n: 'Adapter / power supply report', h: 'Test report or CB certificate of the external adapter or internal power supply', re: /adapt|power supply|psu|smps|charger/i },
+      { k: 'battery', n: 'Battery report', h: 'Test report / certificate of the battery or cells (IS 16046, IEC 62133-2)', re: /batter|\bcell\b|li-?ion|lithium/i },
+      { k: 'lcd', n: 'LCD / display panel datasheet', h: 'Datasheet of the LCD / LED / OLED panel (size, backlight, ratings)', re: /lcd|display|panel|oled|open cell|screen/i },
+      { k: 'trafo', n: 'Transformer datasheet', h: 'Datasheet of the power transformer (insulation system, TIW, hipot)', re: /transformer/i },
+      { k: 'ind', n: 'Inductor / choke datasheet', h: 'Datasheet of line filter, choke or inductor', re: /inductor|choke|coil|line filter|common mode/i },
+      { k: 'other', n: 'Other documents', h: 'Any other datasheet, certificate or report', re: null }],
+    '302': [
+      { k: 'adapter', n: 'Adapter / charger report', h: 'For battery-operated appliances: report of the detachable power supply part (IS 302-1, Annex B)', re: /adapt|charger|power supply/i },
+      { k: 'battery', n: 'Battery report', h: 'Test report / certificate of the battery or cells', re: /batter|\bcell\b|li-?ion|lithium/i },
+      { k: 'motor', n: 'Motor datasheet', h: 'Datasheet of the motor (insulation class, ratings)', re: /motor/i },
+      { k: 'heater', n: 'Heating element datasheet', h: 'Datasheet of the heating element', re: /heat|element/i },
+      { k: 'ctrl', n: 'Thermostat / thermal cut-out datasheet', h: 'Datasheet or certificate of thermostats, thermal cut-outs, thermal links', re: /thermostat|cut-?out|thermal link|fuse|limiter/i },
+      { k: 'other', n: 'Other documents', h: 'Any other datasheet, certificate or report (switch, cord, plug …)', re: null }]
+  };
+  const S = { std: '', box: null, files: {}, text: {}, busy: 0, confirmed: 0 };
+  const PDFJS_URL = (typeof PDFJS === 'string' && PDFJS) || 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/';
+  let PDFLIB = null;
+  async function pdfLib() { if (PDFLIB) return PDFLIB; const lib = await import(PDFJS_URL + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = PDFJS_URL + 'pdf.worker.min.mjs'; return (PDFLIB = lib); }
+  async function pdfText(file) {
+    const lib = await pdfLib(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 60); p++) { const tc = await (await pdf.getPage(p)).getTextContent(); out.push(tc.items.map(i => i.str).join(' ')); }
+    return out.join('\n');
+  }
+  // minimal .docx reader: word/document.xml through DecompressionStream
+  async function docxText(file) {
+    const b = new Uint8Array(await file.arrayBuffer()), dv = new DataView(b.buffer);
+    let e = b.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('not a .docx');
+    let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+    for (let i = 0; i < n; i++) {
+      const m = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+      if (name !== 'word/document.xml') continue;
+      const ln = dv.getUint16(lo + 26, true), lx = dv.getUint16(lo + 28, true), data = b.subarray(lo + 30 + ln + lx, lo + 30 + ln + lx + cs);
+      let raw = data; if (m === 8) raw = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      const xml = new TextDecoder().decode(raw);
+      return xml.replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+    }
+    throw new Error('word/document.xml missing');
+  }
+  async function readFile(f) {
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return pdfText(f);
+    if (/\.docx$/i.test(f.name)) return docxText(f);
+    if (/\.(txt|csv)$/i.test(f.name)) return f.text();
+    return '';   // pictures and other files: attached, but not read
+  }
+  const kinds = () => KINDS[S.std] || KINDS['62368'];
+  const fileKey = f => f.name + '|' + f.size + '|' + f.lastModified;
+  function draw() {
+    const box = S.box; if (!box) return;
+    const K = kinds(), nOn = K.filter(x => (S.files[x.k] || []).length).length;
+    box.innerHTML = '<h4>📎 Additional documents (optional)</h4><p class="rkd-h">Add the reports and datasheets of the main components – several files per kind are allowed. 🟢 = added, 🔴 = not added. They are compared with the critical components and sent with the Checklist (AI). Read on this computer only – not stored.</p>'
+      + '<div class="rkd-g">' + K.map(x => {
+        const L = S.files[x.k] || [];
+        return '<div class="rkd-i' + (L.length ? ' on' : '') + '" data-k="' + x.k + '"><span class="rkd-d" title="' + (L.length ? 'Added' : 'Not added') + '"></span><div class="rkd-b"><b>' + esc(x.n) + '</b><small>' + esc(x.h) + '</small>'
+          + (L.length ? '<div class="rkd-f">' + L.map((f, i) => '<span>' + esc(f.name) + (S.text[fileKey(f)] === '' ? ' (not read)' : '') + '<button type="button" data-rm="' + x.k + ':' + i + '" title="Remove">×</button></span>').join('') + '</div>' : '')
+          + '</div><label class="rkd-a">+ Add<input type="file" multiple data-add="' + x.k + '"></label></div>';
+      }).join('') + '</div><div class="rkd-sum">' + nOn + ' of ' + K.length + ' kinds added' + (S.busy ? ' · reading…' : '') + '</div>';
+    box.querySelectorAll('input[data-add]').forEach(inp => inp.onchange = () => add(inp.dataset.add, Array.from(inp.files || [])));
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.rm.split(':'); (S.files[k] || []).splice(+i, 1); S.confirmed = 0; draw(); });
+    box.querySelectorAll('.rkd-i').forEach(d => {
+      ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }));
+      d.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); add(d.dataset.k, Array.from((e.dataTransfer && e.dataTransfer.files) || [])); });
+    });
+  }
+  async function add(k, list) {
+    if (!list.length) return;
+    const have = new Set((S.files[k] || []).map(fileKey)); S.files[k] = (S.files[k] || []).concat(list.filter(f => f.size <= 40 * 1048576 && !have.has(fileKey(f)) && have.add(fileKey(f)))).slice(0, 12); S.confirmed = 0; S.busy++; draw();
+    for (const f of list) { const key = fileKey(f); if (key in S.text) continue; try { S.text[key] = String(await readFile(f) || '').replace(/\s+/g, ' ').trim().slice(0, 80000); } catch (e) { S.text[key] = ''; } }
+    S.busy--; draw();
+  }
+  function modal(onOk) {
+    const K = kinds(), m = document.createElement('div'); m.className = 'rkd-m';
+    m.innerHTML = '<div role="dialog" aria-modal="true"><h3>Additional documents</h3><p style="margin:0 0 4px;font-size:14px">Please confirm the documents added for this check. They are optional – is this enough?</p><ul>'
+      + K.map(x => { const n = (S.files[x.k] || []).length; return '<li><span class="rkd-d" style="background:' + (n ? '#1f9d55' : '#d64545') + '"></span>' + esc(x.n) + ': <b>' + (n ? n + ' file' + (n > 1 ? 's' : '') : 'not added') + '</b></li>'; }).join('')
+      + '</ul><div class="row"><button type="button" class="secondary" data-b="add">➕ Add more documents</button><button type="button" data-b="ok">✔ Yes, check the report</button></div></div>';
+    document.body.appendChild(m);
+    m.querySelector('[data-b="add"]').onclick = () => { m.remove(); S.box && S.box.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    m.querySelector('[data-b="ok"]').onclick = () => { m.remove(); S.confirmed = 1; onOk(); };
+    m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+  }
+  function mount(std, anchor, goBtn) {
+    if (!anchor || !goBtn || goBtn.dataset.rkd) return; goBtn.dataset.rkd = '1'; S.std = std;
+    const box = document.createElement('div'); box.className = 'rkd'; box.id = 'rkdBox'; anchor.parentNode.insertBefore(box, anchor.nextSibling); S.box = box; draw();
+    // confirm before every check (capture phase: runs before the page's own click handler)
+    goBtn.addEventListener('click', e => {
+      if (S.confirmed) { S.confirmed = 0; return; }
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (S.busy) { setTimeout(() => goBtn.click(), 600); return; }
+      modal(() => goBtn.click());
+    }, true);
+  }
+  function docsList() { const out = []; kinds().forEach(x => (S.files[x.k] || []).forEach(f => out.push({ k: x.k, kind: x.n, name: f.name, text: S.text[fileKey(f)] || '' }))); return out; }
+  window.RCKDOCS = {
+    list: docsList,
+    // text for the AI request (apiRckAi, field docs)
+    aiText() { return docsList().map(d => '<document kind="' + d.kind + '" file="' + d.name + '">\n' + (d.text ? d.text.slice(0, 30000) : '(not readable – picture or other file)') + '\n</document>').join('\n').slice(0, 120000); },
+    summary() { return kinds().map(x => x.n + ': ' + ((S.files[x.k] || []).map(f => f.name).join(', ') || 'not added')).join('; '); },
+    // IS/IEC 62368-1: compare the critical components (table 4.1.2) with the added documents
+    cclCheck(add, X, at, a0) {
+      const D = docsList(); if (!D.length) return;
+      const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      kinds().filter(k => k.re).forEach(k => {
+        const docs = D.filter(d => d.k === k.k), rows = X.filter(x => k.re.test(x.part));
+        if (docs.length && !rows.length) add('warn', 'ccl', a0, 'Additional document "' + k.n + '" added, but no such part in table 4.1.2', 'Files: ' + docs.map(d => d.name).join(', ') + '. Add the part to the critical components list or remove the document.');
+        if (!docs.length) return;
+        const all = norm(docs.map(d => d.text + ' ' + d.name).join(' ')), readable = docs.some(d => d.text);
+        rows.forEach(x => {
+          const toks = String(x.type || '').split(/[\s,;\/]+|\bor\b/i).map(norm).filter(t => t.length >= 4 && /\d/.test(t));
+          const man = norm(x.man).slice(0, 12);
+          if (!readable) { add('info', 'ccl', at(x), 'CCL "' + x.part + '": the added ' + k.n.toLowerCase() + ' could not be read (picture / scanned file)', 'Check the model and ratings by eye.'); return; }
+          const okT = toks.length ? toks.filter(t => all.indexOf(t) >= 0) : [], okM = man.length >= 3 && all.indexOf(man) >= 0;
+          if (toks.length && !okT.length) add('warn', 'ccl', at(x), 'CCL "' + x.part + '": model / type "' + x.type + '" is not found in the added ' + k.n.toLowerCase(), 'Files: ' + docs.map(d => d.name).join(', ') + '. The CCL and the document must describe the same component.');
+          else if (man.length >= 3 && !okM && !/^-+$/.test(x.man)) add('warn', 'ccl', at(x), 'CCL "' + x.part + '": manufacturer "' + x.man + '" is not found in the added ' + k.n.toLowerCase(), 'Files: ' + docs.map(d => d.name).join(', ') + '.');
+          else add('info', 'ccl', at(x), 'CCL "' + x.part + '" matches the added ' + k.n.toLowerCase(), (okT.length ? 'Model ' + x.type : '') + (okM ? (okT.length ? ', manufacturer ' : 'Manufacturer ') + x.man : '') + ' found in ' + docs.map(d => d.name).join(', ') + '.');
+        });
+      });
+    },
+    // IS 302 (Part 1): is every added document's kind mentioned in the report?
+    reportCheck(add, reportText) {
+      const D = docsList(); if (!D.length) return; const t = String(reportText || '');
+      kinds().filter(k => k.re).forEach(k => { const docs = D.filter(d => d.k === k.k); if (docs.length && !k.re.test(t)) add('warn', 'docs', 'whole report', 'Additional document "' + k.n + '" added, but the report does not mention such a part', 'Files: ' + docs.map(d => d.name).join(', ') + '.'); });
+    }
+  };
+  // mount when a Report check page is on the screen
+  const tick = () => {
+    const a = document.querySelector('#rckView .rck-up .grid'), g = document.getElementById('rckGo'); if (a && g) mount('62368', a, g);
+    const d = document.getElementById('r3Drop'), g3 = document.getElementById('r3Go'); if (d && g3) mount('302', d, g3);
+  };
+  setInterval(tick, 1200); tick();
 })();
 </script>
 

@@ -2146,7 +2146,7 @@ b.push(['h4', '🧰 Equipment needed', '🧰 ज़रूरी इक्वि�
   let HOME = null, TAB = 'dash', SUB = null, LESSON = null, QUIZ = null, EXAM = null, examTimer = null, ADMIN = null;
   const isAdmin = () => typeof ROLE !== 'undefined' && ROLE === 'admin';
   document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('ac-shot') || !d.open || d.dataset.ok) return; d.dataset.ok = '1'; const box = d.querySelector('.ac-shotb'); box.textContent = T('Loading…', 'लोड हो रहा है…');
-    srv('apiAcadShot', d.dataset.shot).then(u => { const im = new Image(); im.alt = 'IS/IEC 62368-1 : 2023'; im.loading = 'lazy'; im.style.cssText = 'max-width:100%;height:auto;display:block;background:#fff'; im.src = u; box.textContent = ''; box.appendChild(im); }).catch(() => { d.dataset.ok = ''; box.textContent = T('Could not load. Close and open again.', 'लोड नहीं हुआ। बंद करके फिर खोलें।'); }); }, true);
+    srv('apiAcadShot', d.dataset.shot).then(u => { const im = new Image(); im.alt = (typeof STD_T !== 'undefined' && STD_T[COURSE]) || 'Standard'; im.loading = 'lazy'; im.style.cssText = 'max-width:100%;height:auto;display:block;background:#fff'; im.src = u; box.textContent = ''; box.appendChild(im); }).catch(() => { d.dataset.ok = ''; box.textContent = T('Could not load. Close and open again.', 'लोड नहीं हुआ। बंद करके फिर खोलें।'); }); }, true);
   const TABS = () => [['dash', T('My progress', 'मेरी प्रगति')], ['course', T('Course', 'कोर्स')], ['tests', T('Test guide', 'टेस्ट गाइड')], ['equip', T('Equipment', 'इक्विपमेंट')], ['audit', T('Audit kit', 'ऑडिट किट')], ['exam', T('Final exam & certificate', 'फ़ाइनल परीक्षा व सर्टिफिकेट')], ['verify', T('Verify', 'सत्यापन')]].concat(isAdmin() ? [['learners', T('Learners', 'लर्नर्स')]] : []);
   function renderShell() {
     el('acTitle').textContent = LT(C.title);
@@ -5998,6 +5998,62 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     } catch (e) { say(errTxt(e), true); }
     finally { b.disabled = false; }
   }
+})();
+</script>
+
+<!-- v3.10.0 LearnMenu – the "Learn" pages (apiLearnFiles / apiLearnHtml) in the standard menu of the IS 13252, IS 4250 and
+     IS 302 pages too (the IS/IEC 62368-1 page has its own copy in Index.html). Opens the page in a dialog. -->
+<style>
+.lmDlg{width:min(1200px,calc(100% - 16px));height:calc(100vh - 24px);max-height:calc(100vh - 24px);padding:0;border:0;border-radius:14px;display:none;flex-direction:column;overflow:hidden}
+.lmDlg[open]{display:flex}
+.lmDlg .lmh{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#0b2545;color:#fff}
+.lmDlg .lmh b{flex:1}
+.lmDlg .lmh button{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+.lmDlg .lmb{flex:1;min-height:0;position:relative}
+.lmDlg iframe{border:0;width:100%;height:100%;display:block;background:#fff}
+.lmDlg .lml{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5b6b7f}
+.stdnav a.lmlink{display:inline-block;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:700;color:#ffe9a8;text-decoration:none;cursor:pointer}
+</style>
+<script>
+(function () {
+  if (typeof PAGE_STD === 'undefined' || String(PAGE_STD) === '62368' || typeof srv !== 'function') return;
+  if (/client\.html|learn-|lms/.test(location.pathname)) return;
+  let LIST = [], done = false; const CACHE = {};
+  const d = document.createElement('dialog'); d.className = 'lmDlg';
+  d.innerHTML = '<div class="lmh"><b id="lmT">📘 Learn</b><button type="button" id="lmNew">Open in a new tab</button><button type="button" id="lmX">✕ Close</button></div><div class="lmb"><div class="lml" id="lmL">Loading…</div><iframe id="lmF" title="Learning page"></iframe></div>';
+  document.body.appendChild(d);
+  d.querySelector('#lmX').onclick = () => d.close();
+  async function open(id) {
+    const f = LIST.find(x => x.id === id) || { label: 'Learning page' };
+    d.querySelector('#lmT').textContent = '📘 ' + f.label; const L = d.querySelector('#lmL'), F = d.querySelector('#lmF'); L.hidden = false; L.textContent = 'Loading…'; F.removeAttribute('srcdoc');
+    if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+    try { const h = CACHE[id] || (CACHE[id] = await srv('apiLearnHtml', id)); F.srcdoc = h; L.hidden = true;
+      d.querySelector('#lmNew').onclick = () => { try { window.open(URL.createObjectURL(new Blob([h], { type: 'text/html' })), '_blank'); } catch (e) { } };
+    } catch (e) { L.textContent = 'Could not load: ' + String((e && e.message) || e).replace(/^Error:\s*/, ''); }
+  }
+  function put() {
+    // only the English pages that are for every standard (the Hinglish IS/IEC 62368-1 page stays on that page)
+    const items = LIST.filter(x => /all standards/i.test(x.label)); if (!items.length) return true;
+    const sel = document.getElementById('acStdSel');
+    if (sel) {
+      if (sel.querySelector('optgroup[data-lm]')) return true;
+      const og = document.createElement('optgroup'); og.label = 'Learn'; og.dataset.lm = '1';
+      items.forEach(f => { const o = document.createElement('option'); o.value = 'learn:' + f.id; o.textContent = '📘 ' + f.label; og.appendChild(o); });
+      sel.appendChild(og);
+      sel.addEventListener('change', () => { if (/^learn:/.test(sel.value)) { const id = sel.value.slice(6); sel.value = String(PAGE_STD); open(id); } });
+      return true;
+    }
+    const sn = document.querySelector('.stdnav'); if (!sn) return false;
+    if (sn.querySelector('.lmlink')) return true;
+    items.forEach(f => { const a = document.createElement('a'); a.className = 'lmlink'; a.textContent = '📘 ' + f.label; a.onclick = e => { e.preventDefault(); open(f.id); }; sn.appendChild(a); });
+    return true;
+  }
+  async function init() {
+    if (done || typeof TOKEN === 'undefined' || !TOKEN) return; done = true;
+    try { LIST = await srv('apiLearnFiles'); } catch (e) { done = false; return; }
+    let n = 0; const t = setInterval(() => { if (put() || ++n > 20) clearInterval(t); }, 1000); put();
+  }
+  setInterval(init, 2000); setTimeout(init, 800);
 })();
 </script>
 
