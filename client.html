@@ -5590,6 +5590,9 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 .ig-pane{border:1px solid #d9e1ea;border-radius:8px;overflow:hidden;min-width:0;display:flex;flex-direction:column;height:78vh;min-height:420px}
 .ig-pane .t{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#eef3f8;font-size:13px}.ig-pane .t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ig-pane .b{flex:1;overflow:auto;background:#dfe5ec;padding:12px 12px 2px}.ig-pane .b pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;margin:0 0 10px;padding:12px;font:13px/1.5 inherit}.ig-pane .b img{max-width:100%}
+#igList{font-size:13px;background:#fff}#igList .bar{position:sticky;top:-12px;z-index:1;background:#fff8e1;padding:8px 10px;border-bottom:1px solid #ead9a0}
+#igList td{overflow-wrap:anywhere}#igList td:first-child{white-space:nowrap;width:1%}#igList td:last-child{width:42%}#igList tr.off{opacity:.45}#igList tr.off b{text-decoration:line-through}#igList mark{background:#ffe600}
+#igNos button.off{opacity:.4;text-decoration:line-through}
 #igNos button.on{background:#c00000;border-color:#c00000;color:#fff}#igNos{max-height:84px;overflow:auto}
 </style>
 <script>
@@ -5781,35 +5784,60 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = ++V.n, body = el('igCmpB'); Object.keys(V.pane).forEach(shut); V.data = {}; V.info = null; el('igNos').innerHTML = ''; el('igCmp').classList.add('open'); body.textContent = 'Opening…';
     if (scroll) el('igCmp').scrollIntoView({ behavior: 'smooth', block: 'start' });
     let I; try { I = await srv('apiIgView', ref); } catch (e) { if (n === V.n) body.innerHTML = '<span class="status warn">' + esc(errTxt(e)) + '</span>'; return; } if (n !== V.n) return;
-    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true };
-    if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => I.kind === 'pdf' ? b64Of(new Blob([(await get('marked')).bytes])) : '');
-    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
+    V.info = I; V.on = { issues: I.fixes.length || I.issues, marked: I.marked, qna: true }; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
+    if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => { await flush(); return I.kind === 'pdf' ? b64Of(new Blob([(await fileOf('marked')).bytes])) : ''; });
+    const T = [['issues', '📄 Problems (tick what you need)', I.fixes.length || I.issues], ['marked', '📕 Marked report', I.marked], ['pdf', '📄 Problems PDF', I.issues], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
     body.innerHTML = '<div class="ig-row"><b>' + esc(I.name) + '</b><span style="flex:1"></span><button type="button" class="secondary ig-btn" id="igFull">⛶ Full screen</button></div><div class="ig-row">Show: ' + T.map(x => '<label><input type="checkbox" data-pv="' + x[0] + '"' + (V.on[x[0]] ? ' checked' : '') + '> ' + esc(x[1]) + '</label>').join(' ') + '</div>'
       + (I.docs.length ? '' : '<div>No additional documents were added to this check.</div>') + (I.marked ? '' : '<div>The marked report is not there as a PDF – download the Word file.</div>');
     body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; panes(); });
     el('igFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('igCmp').requestFullscreen && el('igCmp').requestFullscreen().catch(() => { });
-    const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" title="Page ' + f.page + (f.t ? ' – ' + esc(f.t) : '') + '">#' + f.no + '</button>').join('') : '';
-    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
-    fullTx(); panes();
+    const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" data-no="' + f.no + '"' + (V.skip.has(f.no) ? ' data-off' : '') + ' title="Page ' + f.page + (f.should ? ' – ' + esc(f.should.slice(0, 160)) : '') + '">#' + f.no + '</button>').join('') : '';
+    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const row = document.querySelector('#igList tr[data-no="' + b.dataset.no + '"]'); if (row && !row.contains(document.activeElement)) { const bx = row.closest('.b'); bx.scrollTop += row.getBoundingClientRect().top - bx.getBoundingClientRect().top - 60; } if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
+    fullTx(); offs(); panes();
   }
   const fullTx = () => { const b = el('igFull'); if (b) b.textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; };
   document.addEventListener('fullscreenchange', fullTx);
   function get(k) {   // file of a view, read once
     if (V.data[k]) return V.data[k]; const I = V.info;
-    const p = (k === 'marked' && I.kind === 'pdf' && I.ref[0] !== 'R' ? markPdf(I.ref) : srv('apiIgViewFile', I.ref, k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
+    const p = (k === 'marked' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.mark(o.bytes, I.fixes.filter(f => !V.skip.has(f.no)))).then(m => ({ bytes: m.bytes, type: 'application/pdf' })) : srv('apiIgViewFile', I.ref, k === 'pdf' ? 'issues' : k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
     V.data[k] = p; p.catch(() => { if (V.data[k] === p) delete V.data[k]; }); return p;
   }
+  // ---- v3.15.0: points the member does not need are left out of the downloaded files (saved with the check, apiIgSkip)
+  function flush() {   // waits until the last choice is on the server
+    clearTimeout(V.t); if (!V.dirty) return V.save || Promise.resolve(); const n = V.n, d = V.dirty, I = V.info, list = Array.from(V.skip);
+    const go = async () => { const r = await srv('apiIgSkip', I.ref, list); if (n !== V.n) return; if (V.dirty === d) V.dirty = 0; note(); return r; };
+    const p = (V.save || Promise.resolve()).catch(() => { }).then(go); V.save = p; p.then(() => { if (n === V.n && window.RCKASK) RCKASK.skipped(); }, e => { if (n === V.n) { V.save = null; note('Not saved: ' + errTxt(e)); } }); return p;
+  }
+  function offs() { document.querySelectorAll('#igNos [data-no]').forEach(b => b.classList.toggle('off', V.skip.has(+b.dataset.no))); document.querySelectorAll('#igList tr[data-no]').forEach(t => { const off = V.skip.has(+t.dataset.no); t.classList.toggle('off', off); const c = t.querySelector('input'); if (c) c.checked = !off; }); note(); }
+  function note(err) { const s = el('igSkN'); if (!s) return; const a = V.info.fixes.length; s.textContent = err || (a - V.skip.size) + ' of ' + a + ' points are in the PDFs' + (V.dirty ? ' · saving…' : V.skip.size ? ' · saved' : ''); s.style.color = err ? '#c00000' : ''; el('igUpd').hidden = !V.stale; }
+  function chosen() { V.dirty = (V.dirty || 0) + 1; V.stale = true; delete V.data.marked; delete V.data.pdf; offs(); clearTimeout(V.t); V.t = setTimeout(() => flush().catch(() => { }), 900); }
+  function list(b) {
+    const I = V.info, dis = I.mine ? '' : ' disabled';
+    b.innerHTML = '<div id="igList"><div class="bar">' + (I.mine ? 'Take the tick away from a point you do not need – it is left out of the PDFs and the Word file you download.' : 'Only the owner of this check can remove points.') + '<div class="ig-row" style="margin:4px 0 0"><b id="igSkN" role="status"></b><span style="flex:1"></span>' + (I.mine ? '<button type="button" class="secondary ig-btn" data-all="1">Tick all</button><button type="button" class="secondary ig-btn" data-all="0">Untick all</button>' : '') + '<button type="button" class="ig-btn" id="igUpd" hidden>↻ Update marked report</button></div></div><table>'
+      + (I.fixes.map(f => '<tr data-no="' + f.no + '"><td><label><input type="checkbox"' + dis + ' aria-label="Keep problem ' + f.no + '"> <b>#' + f.no + '</b></label><br><button type="button" class="secondary ig-btn" data-to="' + f.no + '"' + (f.page ? '' : ' hidden') + '>p. ' + f.page + '</button></td><td><b>' + esc(f.where) + '</b>' + (f.clause ? ' <span class="ig-small">Clause ' + esc(f.clause) + '</span>' : '') + '<br>Written: <mark>' + esc(f.find) + '</mark>' + (f.should ? '<br>Should be: ' + esc(f.should) : '') + '</td><td>' + esc(f.reason) + (f.instr ? '<br><span class="ig-small">Instr. ' + esc(f.instr) + '</span>' : '') + '</td></tr>').join('') || '<tr><td>No problem found.</td></tr>') + '</table></div>';
+    b.querySelectorAll('tr[data-no] input').forEach(c => c.onchange = () => { const n = +c.closest('tr').dataset.no; if (c.checked) V.skip.delete(n); else V.skip.add(n); chosen(); });
+    b.querySelectorAll('[data-all]').forEach(x => x.onclick = () => { V.skip = new Set(x.dataset.all === '1' ? [] : I.fixes.map(f => f.no)); chosen(); });
+    b.querySelectorAll('[data-to]').forEach(x => x.onclick = () => { const g = document.querySelector('#igNos [data-no="' + x.dataset.to + '"]'); if (g) g.click(); });
+    el('igUpd').onclick = async () => { const n = V.n; el('igUpd').disabled = true; try { await flush(); if (n !== V.n) return; const at = V.pane.marked ? V.pane.marked.d.querySelector('.b').scrollTop : 0; V.stale = false; ['marked', 'pdf'].forEach(shut); panes(); const p = V.pane.marked, v = p && await p.ready; if (v && at) p.d.querySelector('.b').scrollTop = at; } catch (e) { } const x = el('igUpd'); if (x) x.disabled = false; note(); };
+    offs(); return zoomer(b.querySelector('table'));
+  }
+  async function fileOf(k) {   // file for a download: always with the current choice
+    const I = V.info; await flush(); const r = await get(k); return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + (k === 'pdf' ? ' - problems.pdf' : ' - marked.pdf') };
+  }
+  function give(r) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
   function shut(k) { const p = V.pane[k]; if (!p) return; delete V.pane[k]; p.d.remove(); p.ready.then(v => v && v.close && v.close()); }
   function panes() {
-    const I = V.info, K = ['issues', 'marked'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
+    const I = V.info, K = ['issues', 'marked', 'pdf'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
     Object.keys(V.pane).forEach(k => { if (K.indexOf(k) < 0) shut(k); });
     K.forEach(k => {
       if (V.pane[k]) { el('igPanes').appendChild(V.pane[k].d); return; }
-      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
-      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + '</b><button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
+      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems' : k === 'pdf' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
+      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + '</b>' + (k === 'issues' && I.issues || k === 'pdf' || k === 'marked' ? '<button type="button" class="ig-btn" data-dl="' + (k === 'issues' ? 'pdf' : k) + '">⬇ PDF</button>' : '') + '<button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
       const p = V.pane[k] = { d }, b = d.querySelector('.b');
+      d.querySelectorAll('[data-dl]').forEach(x => x.onclick = async () => { x.disabled = true; x.textContent = 'Preparing…'; try { give(await fileOf(x.dataset.dl)); } catch (e) { say(errTxt(e), true); note('Not downloaded: ' + errTxt(e)); } x.disabled = false; x.textContent = '⬇ PDF'; });
       p.ready = (async () => { try {
-        const r = await get(k); if (V.pane[k] !== p) return null;
+        if (k === 'issues') return list(b);
+        if (V.dirty) await flush(); const r = await get(k); if (V.pane[k] !== p) return null;
         if (r.text !== undefined) { b.innerHTML = '<pre></pre>'; b.firstChild.textContent = (doc && /\.pdf$/i.test(doc.name) ? 'The file is not stored – only its text:\n\n' : '') + r.text; return zoomer(b.firstChild); }
         if (/^image\//.test(r.type || '')) { b.innerHTML = '<img alt="">'; b.firstChild.src = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); b.firstChild.alt = doc ? doc.name : ''; return zoomer(b.firstChild); }
         return await PDFREP.view(b, r.bytes);
@@ -5818,14 +5846,15 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     });
   }
   function zoomer(e) { let z = 1; return { zoom(k) { z = Math.min(4, Math.max(0.5, z * k)); if (e.tagName === 'IMG') { e.style.maxWidth = 'none'; e.style.width = 100 * z + '%'; } else e.style.fontSize = 13 * z + 'px'; } }; }
-  window.IGVIEW = { open: openView };
+  window.IGVIEW = { open: openView, async file(ref, k) { if (!V.info || V.info.ref !== ref) { const I = await srv('apiIgView', ref); if (I.kind !== 'pdf') throw new Error('This file is not ready.'); const o = await srv('apiIgViewFile', ref, 'orig'), m = await PDFREP.mark(u8Of(o.b64), I.fixes.filter(f => I.skip.indexOf(f.no) < 0)); return { bytes: m.bytes, type: 'application/pdf', name: String(I.name).replace(/\.pdf$/i, '') + ' - marked.pdf' }; } return fileOf(k); } };
   async function markPdf(id) {   // PDF report: the marks are drawn into the original PDF here
     const j = await srv('apiCcJob', id, true); if (!j.b64) throw new Error(j.docErr || 'The report copy was not found.');
-    const F = (j.result && j.result.fixes) || [], m = await PDFREP.mark(Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)), F); m.all = F.length; m.name = String(j.file).replace(/\.pdf$/i, '') + ' - marked.pdf'; return m;
+    const F = ((j.result && j.result.fixes) || []).filter(f => (j.skip || []).indexOf(f.no) < 0), m = await PDFREP.mark(Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)), F); m.all = F.length; m.name = String(j.file).replace(/\.pdf$/i, '') + ' - marked.pdf'; return m;
   }
   async function getFile(id, which, b, pdf) {
     b.disabled = true;
     try {
+      if (V.info && V.dirty) await flush();
       let r, u8;
       if (pdf && which === 'markedPdf') { const m = await markPdf(id); u8 = m.bytes; r = { type: 'application/pdf', name: m.name }; if (m.n < m.all) say((m.all - m.n) + ' problem(s) could not be placed in the PDF – see the list of problems.'); }
       else { r = await srv('apiCcFile', id, which); u8 = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)); }
