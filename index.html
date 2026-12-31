@@ -8017,12 +8017,12 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   function gHtml(g) {
     const sh = g.share ? (g.share.users.map(u => esc(u.name || u.no) + ' (' + esc(u.no) + ')').concat(g.share.orgs.map(o => { const x = (S.L.orgs || []).find(y => y.id === o); return '🏢 ' + esc(x ? x.name : o); })).join(', ')) : '';
-    return '<div class="ig-g' + (S.sel === g.id ? ' on' : '') + '"><div class="hd"><b>' + esc(g.name) + '</b><span class="ig-pill">' + esc(STDN[g.std] || g.std) + '</span><span class="ig-pill">' + g.items.length + ' instruction(s)</span>'
-      + (g.mine ? (sh ? '<span class="ig-small">shared with ' + sh + '</span>' : '<span class="ig-small">not shared</span>') : '<span class="ig-small">by ' + esc(g.ownerName) + '</span>')
+    return '<div class="ig-g' + (S.sel === g.id ? ' on' : '') + '"><div class="hd"><b>' + esc(g.name) + '</b><span class="ig-pill">' + esc(STDN[g.std] || g.std) + '</span><span class="ig-pill">' + (g.n || g.items.length) + ' instruction(s)</span>' + (g.priv ? '<span class="ig-pill" title="Co-workers can run it but cannot see the points">🔒 private</span>' : '')
+      + (g.mine ? (sh ? '<span class="ig-small">shared with ' + sh + (g.share.priv ? ' (private)' : '') + '</span>' : '<span class="ig-small">not shared</span>') : '<span class="ig-small">by ' + esc(g.ownerName) + '</span>')
       + '<span style="flex:1"></span><button type="button" class="ig-btn" data-use="' + esc(g.id) + '">Use</button>'
       + (g.mine ? '<button type="button" class="secondary ig-btn" data-ed="' + esc(g.id) + '">✏ Edit</button><button type="button" class="secondary ig-btn" data-sh="' + esc(g.id) + '">👥 Share</button><button type="button" class="secondary ig-btn" data-del="' + esc(g.id) + '">🗑</button>'
-        : '<button type="button" class="secondary ig-btn" data-cp="' + esc(g.id) + '">⧉ Copy to my groups</button>')
-      + '</div><ol>' + g.items.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol><div data-shbox="' + esc(g.id) + '"></div></div>';
+        : (g.priv ? '' : '<button type="button" class="secondary ig-btn" data-cp="' + esc(g.id) + '">⧉ Copy to my groups</button>'))
+      + '</div>' + (!g.mine && g.priv ? '<p class="ig-small" style="margin:6px 0 0">🔒 Private group – you can check your reports with it; the points are not shown.</p>' : '<ol>' + g.items.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>') + '<div data-shbox="' + esc(g.id) + '"></div></div>';
   }
   function draw() {
     const L = S.L || { mine: [], shared: [] };
@@ -8058,9 +8058,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const orgs = (S.L && S.L.orgs) || [];
     box.innerHTML = '<div class="ig-row"><label style="flex:1">Co-workers (user no., comma separated) <input id="igSU" style="width:100%" value="' + esc(g.share.users.map(u => u.no).join(', ')) + '" placeholder="e.g. GCL-U0007, GCL-U0012"></label></div>'
       + (orgs.length ? '<div class="ig-row ig-small">Share with everybody in my lab: ' + orgs.map(o => '<label><input type="checkbox" data-so="' + esc(o.id) + '"' + (g.share.orgs.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + esc(o.name) + '</label>').join(' ') + '</div>' : '')
-      + '<div class="ig-row"><button type="button" class="ig-btn" id="igSSave">👥 Save sharing</button><span class="ig-small">Co-workers can run and copy the group, not change it. Leave empty to stop sharing.</span></div>';
+      + '<div class="ig-row ig-small"><label><input type="checkbox" id="igSP"' + (g.share.priv ? ' checked' : '') + '> 🔒 <b>Private</b> – co-workers can run this group on their reports, but cannot see or copy the points</label></div>'
+      + '<div class="ig-row"><button type="button" class="ig-btn" id="igSSave">👥 Save sharing</button><span class="ig-small">Co-workers never change your group. Without “Private” they can see and copy it. Leave empty to stop sharing.</span></div>';
     el('igSSave').onclick = async () => {
-      try { S.L = await srv('apiIgShare', g.id, el('igSU').value, Array.from(box.querySelectorAll('[data-so]')).filter(c => c.checked).map(c => c.dataset.so)); draw(); say('Sharing saved.'); }
+      try { S.L = await srv('apiIgShare', g.id, el('igSU').value, Array.from(box.querySelectorAll('[data-so]')).filter(c => c.checked).map(c => c.dataset.so), el('igSP').checked); draw(); say('Sharing saved.'); }
       catch (e) { say(errTxt(e), true); }
     };
   }
@@ -9482,17 +9483,18 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     ['The copy of the marking label shows brand, model, rating, manufacturer and the required symbols (e.g. Class II symbol for Class II).', 'warn', '']
   ].map((x, k) => ({ id: 's' + (k + 1), text: x[0], sev: x[1], scope: x[2], on: false }));
   const CHK = (() => {
-    const S = { lists: [], defaultId: '', ai: { on: null, model: '' }, cur: null, dirty: false, loaded: false, loading: null, res: {}, busy: {}, queue: [], running: false, msg: '', fp: '' };
+    const S = { lists: [], shared: [], defaultId: '', ai: { on: null, model: '' }, cur: null, dirty: false, loaded: false, loading: null, res: {}, busy: {}, queue: [], running: false, msg: '', fp: '' };
     const uid = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const copy = o => JSON.parse(JSON.stringify(o));
     const starter = () => ({ id: '', name: 'GCL starter checklist (built-in)', items: copy(CHK_STARTER) });
-    const ikey = it => it.text.trim() + '|' + (it.scope || '').trim();
+    const ikey = it => it.ref ? 'r:' + it.ref : it.text.trim() + '|' + (it.scope || '').trim(); // v3.10.1: private shared points have no text, only a ref
+    const label = (it, k) => it.ref ? '🔒 Private point ' + (it.no || (k + 1)) : it.text;
     const fp = () => ST && ST.M ? ST.M.name + '|' + ST.M.size + '|' + (ST.gen || 0) : '';
     const rOf = it => (S.res[fp()] || {})[ikey(it)];
     async function load(force) {
       if (S.loaded && !force) return; if (S.loading) return S.loading;
       S.loading = (async () => {
-        try { const r = await srv('apiRckLists'); S.lists = r.lists || []; S.defaultId = r.defaultId || ''; S.ai = r.ai || S.ai; }
+        try { const r = await srv('apiRckLists'); S.lists = r.lists || []; S.shared = r.shared || []; S.orgs = r.orgs || []; S.defaultId = r.defaultId || ''; S.ai = r.ai || S.ai; }
         catch (e) { S.msg = 'Saved checklists could not be loaded: ' + errText(e); }
         if (!S.cur) { const d = S.lists.find(x => x.id === S.defaultId); S.cur = d ? copy(d) : starter(); }
         S.loaded = true; S.loading = null; render();
@@ -9539,7 +9541,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     }
     // ---- live check queue (ticked items only; one item is never asked twice for the same report)
     let tmr = null;
-    function want(it) { if (!it.on || !it.text.trim() || !ST || !ST.EXP) return; const k = ikey(it); if (rOf(it) || S.busy[k] || S.queue.some(x => ikey(x) === k)) return; S.queue.push(it); clearTimeout(tmr); tmr = setTimeout(flush, 700); }
+    function want(it) { if (!it.on || (!it.text.trim() && !it.ref) || !ST || !ST.EXP) return; const k = ikey(it); if (rOf(it) || S.busy[k] || S.queue.some(x => ikey(x) === k)) return; S.queue.push(it); clearTimeout(tmr); tmr = setTimeout(flush, 700); }
     async function flush() {
       if (S.running || !S.queue.length) return;
       if (S.ai.on === false) { S.queue = []; S.msg = 'Claude is not connected – the admin adds the Script property ANTHROPIC_API_KEY (SETUP_GUIDE.txt).'; render(); return; }
@@ -9550,7 +9552,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
           S.queue = S.queue.filter(x => batch.indexOf(x) < 0); batch.forEach(x => S.busy[ikey(x)] = 1); render();
           const ids = batch.map((x, k) => ({ id: 'c' + k, it: x }));
           try {
-            const r = await srv('apiRckAi', { name: ST.M.name, text: reportText(sc), inputs: inputsText(), docs: window.RCKDOCS ? RCKDOCS.aiText() : '', items: ids.map(o => ({ id: o.id, text: o.it.text, sev: o.it.sev })) });
+            const r = await srv('apiRckAi', { name: ST.M.name, text: reportText(sc), inputs: inputsText(), docs: window.RCKDOCS ? RCKDOCS.aiText() : '', items: ids.map(o => ({ id: o.id, text: o.it.text, ref: o.it.ref || '', sev: o.it.sev })) });
             if (fp() !== f) break;   // another report was opened meanwhile
             const R = S.res[f] = S.res[f] || {};
             (r.results || []).forEach(x => { const o = ids.find(y => y.id === x.id); if (o) R[ikey(o.it)] = x; });
@@ -9566,7 +9568,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     function issues() {
       if (!S.cur || !ST || !ST.F) return [];
       const F = ST.F, out = []; let n = 100000;
-      S.cur.items.forEach(it => {
+      S.cur.items.forEach((it, k) => {
         const r = it.on && rOf(it); if (!r || !/^(fail|unclear)$/.test(r.status)) return;
         let addr = '', wt = '';
         const ref = String(r.ref || '').trim(), qt = String(r.quote || '').trim().toLowerCase().slice(0, 50);
@@ -9583,18 +9585,20 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
           else if (qt) ST.M.tables.some((t, ti) => rowsOf(t).some((tr, ri) => { if (tx(tr).toLowerCase().indexOf(qt) >= 0) { addr = ti + '.' + ri; return true; } return false; }));
         }
         out.push({ id: ++n, sev: r.status === 'fail' ? it.sev : 'info', cat: 'chk', addr, wt: wt || (addr ? '' : 'whole report'),
-          t: (r.status === 'fail' ? 'Checklist: ' : 'Checklist (not clear): ') + it.text, d: (r.finding || '') + (r.quote ? ' – Report: “' + r.quote + '”' : ''), why: r.why || '', ai: 1 });
+          t: (r.status === 'fail' ? 'Checklist: ' : 'Checklist (not clear): ') + label(it, k), d: (r.finding || '') + (r.quote ? ' – Report: “' + r.quote + '”' : ''), why: r.why || '', ai: 1 });
       });
       return out;
     }
     // ---- saving
     async function save(asNew) {
       const c = S.cur, name = (q('ckName') && q('ckName').value.trim()) || c.name;
+      if (c.shared && c.priv) { S.msg = 'A private checklist of a co-worker cannot be saved or copied.'; render(); return; }
+      if (c.shared && !asNew) { S.msg = 'This checklist belongs to ' + c.ownerName + ' – use “Save as new” for your own copy.'; render(); return; }
       if (!c.items.length) { S.msg = 'Add at least one item first.'; render(); return; }
       let nm = /\(built-in\)$/.test(name) ? 'My checklist' : name;
       if (asNew && S.lists.some(x => x.name === nm)) nm += ' (copy)';
       try {
-        const r = await srv('apiRckListSave', { id: asNew ? '' : c.id, name: nm, items: c.items });
+        const r = await srv('apiRckListSave', { id: asNew || c.shared ? '' : c.id, name: nm, items: c.items.map(i => ({ id: i.id, text: i.text, sev: i.sev, scope: i.scope, on: i.on })) });
         const i = S.lists.findIndex(x => x.id === r.id); if (i >= 0) S.lists[i] = r; else S.lists.push(r);
         if (r.isDefault) { S.defaultId = r.id; S.lists.forEach(x => x.isDefault = x.id === r.id); }
         S.cur = copy(r); S.dirty = false; S.msg = '✓ Saved "' + r.name + '"' + (r.isDefault ? ' (default – it opens every time)' : '') + '.';
@@ -9616,10 +9620,41 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     }
     function pick(id) {
       if (S.dirty && !confirm('The changes of this checklist are not saved. Open the other one anyway?')) { render(); return; }
+      const sh = /^sh:/.test(id) && S.shared.find(x => 'sh:' + x.id === id);
+      if (sh) { S.cur = copy(sh); if (sh.priv) S.cur.items.forEach(i => { i.ref = sh.id + ':' + i.id; i.text = ''; }); S.dirty = false; S.msg = 'Shared by ' + sh.ownerName + (sh.priv ? ' – private: you can use it, the points are not shown.' : ' – read only; “Save as new” keeps your own copy.'); S.cur.items.forEach(want); refreshIssues(); render(); return; }
       const l = S.lists.find(x => x.id === id); S.cur = l ? copy(l) : id === '__new' ? { id: '', name: 'New checklist', items: [] } : starter(); S.dirty = false; S.msg = '';
       S.cur.items.forEach(want); refreshIssues(); render();
     }
     const changed = () => { S.dirty = true; };
+    // ---- v3.10.1: shared checklists – read only for co-workers; private ones without the text of the points
+    function shareUi(box, c) {
+      const bar = box.querySelector('.ck-bar'); if (!bar) return;
+      if (c.shared) {
+        ['ckSave', 'ckDef', 'ckDel'].forEach(id => { const b = q(id); if (b) b.hidden = true; });
+        if (c.priv && q('ckSaveAs')) q('ckSaveAs').hidden = true;
+        if (q('ckName')) q('ckName').readOnly = true;
+        box.querySelectorAll('.ck-it').forEach(d => { const i = c.items[+d.dataset.k], t = d.querySelector('.ck-tx'); if (t) { t.readOnly = true; if (i.ref) { t.value = label(i, +d.dataset.k); t.style.fontStyle = 'italic'; } } });
+        box.querySelectorAll('.ck-sev, .ck-sc').forEach(x => x.disabled = true); box.querySelectorAll('.ck-x').forEach(x => x.hidden = true);
+        const ad = box.querySelector('.ck-add'); if (ad) ad.hidden = true; if (q('ckStarter')) q('ckStarter').hidden = true;
+        const n = document.createElement('div'); n.className = 'ck-st'; n.innerHTML = (c.priv ? '🔒 <b>Private checklist</b> of ' : '👥 Shared by ') + H(c.ownerName) + (c.priv ? ' – you can check your report with it; the points themselves are not shown.' : ' – read only.'); bar.after(n);
+        return;
+      }
+      if (!c.id) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary small'; b.textContent = '👥 Share'; bar.appendChild(b);
+      const own = S.lists.find(x => x.id === c.id) || {}, sh = own.share || { users: [], orgs: [], priv: false };
+      const p = document.createElement('div'); p.className = 'ck-st'; p.hidden = !S.shareOpen; bar.after(p);
+      p.innerHTML = '<div style="display:grid;gap:6px;padding:8px;border:1px solid var(--line,#dbe3ec);border-radius:10px">'
+        + '<label>Co-workers (user no., comma separated) <input type="text" id="ckShU" style="width:100%" value="' + H(sh.users.map(u => u.no).join(', ')) + '" placeholder="e.g. GCL-U0007, GCL-U0012"></label>'
+        + ((S.orgs || []).length ? '<div>Everybody in my lab: ' + S.orgs.map(o => '<label style="margin-right:10px"><input type="checkbox" data-sho="' + H(o.id) + '"' + (sh.orgs.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + H(o.name) + '</label>').join('') + '</div>' : '')
+        + '<label><input type="checkbox" id="ckShP"' + (sh.priv ? ' checked' : '') + '> 🔒 <b>Private</b> – co-workers can check their reports with this checklist, but they cannot see the points (only the results)</label>'
+        + '<div><button type="button" class="small" id="ckShS">Save sharing</button> <span class="muted">Leave the boxes empty to stop sharing. Co-workers never change your checklist.</span></div></div>';
+      b.onclick = () => { S.shareOpen = !S.shareOpen; p.hidden = !S.shareOpen; };
+      q('ckShS').onclick = async () => {
+        try { const r = await srv('apiRckListShare', c.id, q('ckShU').value, Array.from(p.querySelectorAll('[data-sho]')).filter(x => x.checked).map(x => x.dataset.sho), q('ckShP').checked); own.share = r; S.msg = r.users.length || r.orgs.length ? '👥 Sharing saved' + (r.priv ? ' (private)' : '') + '.' : 'Not shared any more.'; S.shareOpen = false; }
+        catch (e) { S.msg = 'Could not share: ' + errText(e); }
+        render();
+      };
+    }
     // ---- the tab
     const CHIP = { pass: ['ok', '✓ OK'], fail: ['bad', '✗ Error'], na: ['na', 'N/A'], unclear: ['wn', '? not clear'], error: ['wn', '⚠ AI error'] };
     function chip(it) {
@@ -9635,7 +9670,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       const c = S.cur, have = !!(ST && ST.EXP), nOn = c.items.filter(x => x.on).length;
       const fails = c.items.filter(x => x.on && rOf(x) && rOf(x).status === 'fail').length;
       const ai = S.ai.on === false ? '<span class="ck-ai off">● Claude not connected</span>' : '<span class="ck-ai on">● Claude connected' + (S.ai.model ? ' · ' + H(S.ai.model) : '') + '</span>';
-      const opts = '<option value="">GCL starter checklist (built-in)</option>' + S.lists.map(x => '<option value="' + H(x.id) + '"' + (x.id === c.id ? ' selected' : '') + '>' + (x.id === S.defaultId ? '★ ' : '') + H(x.name) + '</option>').join('') + '<option value="__new">+ New empty checklist</option>';
+      const opts = '<option value="">GCL starter checklist (built-in)</option>' + S.lists.map(x => '<option value="' + H(x.id) + '"' + (x.id === c.id && !c.shared ? ' selected' : '') + '>' + (x.id === S.defaultId ? '★ ' : '') + H(x.name) + (x.share && (x.share.users.length || x.share.orgs.length) ? ' 👥' : '') + '</option>').join('') + (S.shared.length ? '<optgroup label="Shared with me">' + S.shared.map(x => '<option value="sh:' + H(x.id) + '"' + (c.shared && x.id === c.id ? ' selected' : '') + '>' + (x.priv ? '🔒 ' : '👥 ') + H(x.name) + ' – ' + H(x.ownerName) + '</option>').join('') + '</optgroup>' : '') + '<option value="__new">+ New empty checklist</option>';
       box.innerHTML = '<section class="rck-ck">'
         + '<div class="ck-hd"><div><h3>✅ My checklist <small>– checked live by Claude</small></h3><p>Tick an item and Claude checks the report for it at once. A ticked item the report does not meet becomes an <b class="e">error</b> (or warning) in the Report view, the comments and the downloads. An item that is not ticked is not checked and shows nothing.</p></div>' + ai + '</div>'
         + '<div class="ck-bar"><select id="ckPick" aria-label="Checklist">' + opts + '</select><input type="text" id="ckName" value="' + H(c.name) + '" aria-label="Name of the checklist" maxlength="80">'
@@ -9654,6 +9689,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
         + '<button type="button" class="secondary small" id="ckAgain"' + (have ? '' : ' disabled') + '>↻ Check ticked items again</button>'
         + (c.id ? '<button type="button" class="secondary small" id="ckStarter">+ Add the starter items</button>' : '') + '<span class="status">“Look in” sends only those clauses / tables to Claude (faster); empty = the whole report. Saved lists are kept for the next reports.</span></div>'
         + '</section>';
+      shareUi(box, c); // v3.10.1
       const it = el => c.items[+el.closest('.ck-it').dataset.k];
       q('ckPick').onchange = e => pick(e.target.value);
       q('ckName').oninput = e => { c.name = e.target.value; changed(); };
@@ -10120,7 +10156,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   async function siGroups() {
     const sel = $$('rpSiG'); if (!sel) return; let L; try { L = await srv('apiIgList'); } catch (e) { return; }
     const v = sel.value, all = (L.mine || []).concat(L.shared || []).filter(g => g.std === 'any' || g.std === '62368');
-    sel.innerHTML = '<option value="">– none –</option>' + all.map(g => '<option value="' + E(g.id) + '">' + E(g.name) + (g.mine ? '' : ' (' + E(g.ownerName) + ')') + ' · ' + g.items.length + '</option>').join(''); sel.value = v;
+    sel.innerHTML = '<option value="">– none –</option>' + all.map(g => '<option value="' + E(g.id) + '">' + E(g.name) + (g.mine ? '' : ' (' + E(g.ownerName) + ')') + ' · ' + (g.n || g.items.length) + (g.priv ? ' 🔒' : '') + '</option>').join(''); sel.value = v;
   }
   window.RP_SI_REFRESH = siGroups;
   function siAfterGen() {

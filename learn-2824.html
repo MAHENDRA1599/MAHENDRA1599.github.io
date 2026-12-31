@@ -5624,12 +5624,12 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   function gHtml(g) {
     const sh = g.share ? (g.share.users.map(u => esc(u.name || u.no) + ' (' + esc(u.no) + ')').concat(g.share.orgs.map(o => { const x = (S.L.orgs || []).find(y => y.id === o); return '🏢 ' + esc(x ? x.name : o); })).join(', ')) : '';
-    return '<div class="ig-g' + (S.sel === g.id ? ' on' : '') + '"><div class="hd"><b>' + esc(g.name) + '</b><span class="ig-pill">' + esc(STDN[g.std] || g.std) + '</span><span class="ig-pill">' + g.items.length + ' instruction(s)</span>'
-      + (g.mine ? (sh ? '<span class="ig-small">shared with ' + sh + '</span>' : '<span class="ig-small">not shared</span>') : '<span class="ig-small">by ' + esc(g.ownerName) + '</span>')
+    return '<div class="ig-g' + (S.sel === g.id ? ' on' : '') + '"><div class="hd"><b>' + esc(g.name) + '</b><span class="ig-pill">' + esc(STDN[g.std] || g.std) + '</span><span class="ig-pill">' + (g.n || g.items.length) + ' instruction(s)</span>' + (g.priv ? '<span class="ig-pill" title="Co-workers can run it but cannot see the points">🔒 private</span>' : '')
+      + (g.mine ? (sh ? '<span class="ig-small">shared with ' + sh + (g.share.priv ? ' (private)' : '') + '</span>' : '<span class="ig-small">not shared</span>') : '<span class="ig-small">by ' + esc(g.ownerName) + '</span>')
       + '<span style="flex:1"></span><button type="button" class="ig-btn" data-use="' + esc(g.id) + '">Use</button>'
       + (g.mine ? '<button type="button" class="secondary ig-btn" data-ed="' + esc(g.id) + '">✏ Edit</button><button type="button" class="secondary ig-btn" data-sh="' + esc(g.id) + '">👥 Share</button><button type="button" class="secondary ig-btn" data-del="' + esc(g.id) + '">🗑</button>'
-        : '<button type="button" class="secondary ig-btn" data-cp="' + esc(g.id) + '">⧉ Copy to my groups</button>')
-      + '</div><ol>' + g.items.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol><div data-shbox="' + esc(g.id) + '"></div></div>';
+        : (g.priv ? '' : '<button type="button" class="secondary ig-btn" data-cp="' + esc(g.id) + '">⧉ Copy to my groups</button>'))
+      + '</div>' + (!g.mine && g.priv ? '<p class="ig-small" style="margin:6px 0 0">🔒 Private group – you can check your reports with it; the points are not shown.</p>' : '<ol>' + g.items.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>') + '<div data-shbox="' + esc(g.id) + '"></div></div>';
   }
   function draw() {
     const L = S.L || { mine: [], shared: [] };
@@ -5665,9 +5665,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const orgs = (S.L && S.L.orgs) || [];
     box.innerHTML = '<div class="ig-row"><label style="flex:1">Co-workers (user no., comma separated) <input id="igSU" style="width:100%" value="' + esc(g.share.users.map(u => u.no).join(', ')) + '" placeholder="e.g. GCL-U0007, GCL-U0012"></label></div>'
       + (orgs.length ? '<div class="ig-row ig-small">Share with everybody in my lab: ' + orgs.map(o => '<label><input type="checkbox" data-so="' + esc(o.id) + '"' + (g.share.orgs.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + esc(o.name) + '</label>').join(' ') + '</div>' : '')
-      + '<div class="ig-row"><button type="button" class="ig-btn" id="igSSave">👥 Save sharing</button><span class="ig-small">Co-workers can run and copy the group, not change it. Leave empty to stop sharing.</span></div>';
+      + '<div class="ig-row ig-small"><label><input type="checkbox" id="igSP"' + (g.share.priv ? ' checked' : '') + '> 🔒 <b>Private</b> – co-workers can run this group on their reports, but cannot see or copy the points</label></div>'
+      + '<div class="ig-row"><button type="button" class="ig-btn" id="igSSave">👥 Save sharing</button><span class="ig-small">Co-workers never change your group. Without “Private” they can see and copy it. Leave empty to stop sharing.</span></div>';
     el('igSSave').onclick = async () => {
-      try { S.L = await srv('apiIgShare', g.id, el('igSU').value, Array.from(box.querySelectorAll('[data-so]')).filter(c => c.checked).map(c => c.dataset.so)); draw(); say('Sharing saved.'); }
+      try { S.L = await srv('apiIgShare', g.id, el('igSU').value, Array.from(box.querySelectorAll('[data-so]')).filter(c => c.checked).map(c => c.dataset.so), el('igSP').checked); draw(); say('Sharing saved.'); }
       catch (e) { say(errTxt(e), true); }
     };
   }
