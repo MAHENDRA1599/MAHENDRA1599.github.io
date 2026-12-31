@@ -5590,6 +5590,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     + '<div class="ig-card"><h3>1. Instruction groups</h3><div id="igMine"></div><div id="igShared"></div><div class="ig-row"><button type="button" class="secondary ig-btn" id="igNew">➕ New instruction group</button></div><div id="igEd"></div></div>'
     + '<div class="ig-card"><h3>2. Check a report</h3>'
     + '<div class="ig-row"><label>Word report (.docx) <input type="file" id="igDoc" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label></div>'
+    + '<div class="rkd" id="igDocs" hidden></div>'
     + '<div class="ig-row"><label>Instruction group <select id="igRunG"></select></label><label>Standard <select id="igStd"><option value="62368">IS/IEC 62368-1</option><option value="13252">IS 13252 (Part 1)</option><option value="4250">IS 4250</option><option value="302">IS 302 (Part 1)</option></select></label></div>'
     + '<textarea id="igExtra" rows="3" placeholder="More instructions only for this check (optional, one per line – Hinglish or English)"></textarea>'
     + '<div class="ig-row"><button type="button" id="igRun">🧑‍💻 Check with Claude session</button><span class="status" id="igSt"></span></div>'
@@ -5603,7 +5604,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   function open() {
     document.querySelectorAll('main').forEach(m => { if (m !== view) m.hidden = true; });
     nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
-    view.hidden = false; window.scrollTo(0, 0); load(); jobs();
+    view.hidden = false; window.scrollTo(0, 0); load(); jobs(); drawDocs(); if (window.RCKASK) RCKASK.place('ig');
   }
   function close() { if (view.hidden) return; view.hidden = true; btn.classList.remove('on'); clearTimeout(S.t); }
   btn.onclick = open;
@@ -5674,6 +5675,28 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   el('igNew').onclick = () => editor(null);
 
+  // ------------------------------------------------ v3.12.0: BIS test request + additional documents (read here, only the text is sent with the check)
+  const DOC = { files: {}, text: new Map(), busy: 0 };
+  const docKinds = () => [{ k: 'tr', n: 'BIS test request (PDF)', h: 'Brand, models, manufacturer, address and ratings are compared with the report' }].concat(RCKDOCS.kindsOf(el('igStd').value));
+  const docList = () => window.RCKDOCS ? docKinds().reduce((a, x) => a.concat((DOC.files[x.k] || []).map(f => ({ kind: x.n, f, text: DOC.text.get(f) || '' }))), []) : [];
+  function drawDocs() {
+    const box = el('igDocs'); if (!window.RCKDOCS) return; box.hidden = false;
+    box.innerHTML = '<h4>📎 BIS test request and additional documents (optional)</h4><p class="rkd-h">Claude also compares the report with these documents. PDF, Word (.docx) or text files; scanned files and pictures cannot be read. Their text is sent and stored with this check.</p><div class="rkd-g">'
+      + docKinds().map(x => { const L = DOC.files[x.k] || []; return '<div class="rkd-i' + (L.length ? ' on' : '') + '"><span class="rkd-d"></span><div class="rkd-b"><b>' + esc(x.n) + '</b><small>' + esc(x.h) + '</small>' + (L.length ? '<div class="rkd-f">' + L.map((f, i) => '<span>' + esc(f.name) + (DOC.text.get(f) === '' ? ' (not readable)' : '') + '<button type="button" data-rm="' + x.k + ':' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>').join('') + '</div>' : '')
+        + '</div><label class="rkd-a">+ Add<input type="file" multiple data-add="' + x.k + '"></label></div>'; }).join('') + '</div>' + (DOC.busy ? '<div class="rkd-sum">Reading…</div>' : '');
+    box.querySelectorAll('[data-add]').forEach(i => i.onchange = () => addDocs(i.dataset.add, Array.from(i.files)));
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const p = b.dataset.rm.split(':'); DOC.files[p[0]].splice(+p[1], 1); drawDocs(); });
+  }
+  async function addDocs(k, list) {
+    const big = list.filter(f => f.size > 40 * 1048576); if (big.length) st(big.map(f => f.name).join(', ') + ' is larger than 40 MB – not added.', 'warn');
+    list = list.filter(f => big.indexOf(f) < 0); if (!list.length) return;
+    DOC.files[k] = (DOC.files[k] || []).concat(list).slice(0, 12); DOC.busy++; drawDocs();
+    for (const f of list) { let t = ''; try { t = String(await RCKDOCS.read(f) || '').replace(/\s+/g, ' ').trim().slice(0, 80000); } catch (e) { } DOC.text.set(f, t); }
+    DOC.busy--; drawDocs();
+  }
+  el('igStd').addEventListener('change', drawDocs);
+  async function factsOf(f) { try { if (el('igStd').value !== '62368' || !window.RCK || !window.RCKASK) return null; const M = await RCK.openReport(f); return RCKASK.facts(RCK.buildD(RCK.extract(M), null)); } catch (e) { return null; } } // for the answer memory
+
   // ------------------------------------------------ run a check
   const b64Of = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => bad(new Error('The file could not be read.')); r.readAsDataURL(f); });
   el('igRun').onclick = async () => {
@@ -5681,13 +5704,16 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (!f) { st('Choose the Word report (.docx) first.', 'warn'); return; }
     if (!/\.docx$/i.test(f.name)) { st('Only Word .docx reports can be checked.', 'warn'); return; }
     if (f.size > 25 * 1024 * 1024) { st('The report is larger than 25 MB.', 'warn'); return; }
-    if (!g && !extra) { st('Choose an instruction group or write the instructions.', 'warn'); return; }
+    if (DOC.busy) { st('The documents are still being read – try again in a moment.', 'warn'); return; }
+    const D = docList(), docs = D.map(d => '<document kind="' + d.kind + '" file="' + d.f.name + '">\n' + (d.text ? d.text.slice(0, Math.max(4000, Math.floor(150000 / D.length))) : '(not readable – picture or scanned file)') + '\n</document>').join('\n').slice(0, 160000);
+    if (!g && !extra && !D.length) { st('Choose an instruction group, write the instructions or add documents to compare.', 'warn'); return; }
+    if (!g && !extra && !D.some(d => d.text)) { st('The added documents could not be read. Choose an instruction group, write instructions or add other files.', 'warn'); return; }
     if (typeof ROLE !== 'undefined' && ROLE !== 'admin' && window.AIGATE && !AIGATE.ok()) { AIGATE.ask(); return; }
     const b = el('igRun'); b.disabled = true;
     try {
       st('Reading the report…'); const b64 = await b64Of(f);
       st('Starting the Claude session…');
-      const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra });
+      const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra, docs, docNames: D.map(d => d.kind + ': ' + d.f.name).join('; '), facts: await factsOf(f) });
       S.job = r.id; S.seen = 0; log('Claude session started – job ' + r.id);
       st('The Claude session is checking the report (job ' + r.id + ') – this takes a few minutes. You can keep working; the files appear in "My instruction checks".', 'ok');
       jobs(); poll();
@@ -5713,7 +5739,8 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (!L.length) { box.innerHTML = 'No instruction check yet.'; return; }
     box.innerHTML = '<table><tr><th>Report</th><th>Status</th><th>Files</th></tr>' + L.map(x => '<tr><td><b>' + esc(x.file) + '</b><br><span class="ig-small">' + esc(x.id) + ' · ' + esc(new Date(x.at).toLocaleString()) + (x.session ? ' · <a target="_blank" rel="noopener" href="' + esc(x.session) + '">session ↗</a>' : '') + '</span></td>'
       + '<td>' + (SL[x.st] || esc(x.st)) + (x.st === 'done' ? '<br><span class="ig-small">' + x.nFix + ' problem(s)</span>' : '') + '</td>'
-      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> <button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>' : '–') + '</td></tr>').join('') + '</table>';
+      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> <button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>' + (window.RCKASK && RCKASK.ready() ? ' <button type="button" class="secondary ig-btn" data-sv="' + esc(x.id) + '">💾 Save + ask</button>' : '') : '–') + '</td></tr>').join('') + '</table>';
+    box.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await RCKASK.fromJob(b.dataset.sv); } catch (e) { say(errTxt(e), true); } b.disabled = false; });
     box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => getFile(b.dataset.j, b.dataset.f, b));
     const fin = S.job && L.find(x => x.id === S.job && /^(done|error)$/.test(x.st)); if (fin) { st(fin.st === 'done' ? '✅ Check ready – ' + fin.nFix + ' problem(s). Download the files below.' : 'The Claude session could not finish.', fin.st === 'done' ? 'ok' : 'warn'); S.job = ''; clearTimeout(S.t); }
     const run = L.find(x => /^(sent|working|starting)$/.test(x.st)); if (run && !S.job) { S.job = run.id; S.seen = 0; poll(); }
