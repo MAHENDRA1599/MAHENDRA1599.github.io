@@ -5571,6 +5571,13 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 #igView table{width:100%;border-collapse:collapse;font-size:13px} #igView td,#igView th{border-bottom:1px solid #e3e9f1;padding:5px;text-align:left;vertical-align:top}
 #igView .ig-small{font-size:12px;color:#5f6670}
 #igView .ig-btn{padding:4px 10px;font-size:13px}
+#igCmp.open{width:min(1760px,calc(100vw - 32px));box-sizing:border-box;margin-left:50%;transform:translateX(-50%)}
+#igCmp:fullscreen{width:100%;margin:0;transform:none;overflow:auto;border-radius:0}
+#igPanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:10px;margin-top:8px}
+.ig-pane{border:1px solid #d9e1ea;border-radius:8px;overflow:hidden;min-width:0;display:flex;flex-direction:column;height:78vh;min-height:420px}
+.ig-pane .t{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#eef3f8;font-size:13px}.ig-pane .t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ig-pane .b{flex:1;overflow:auto;background:#dfe5ec;padding:12px 12px 2px}.ig-pane .b pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;margin:0 0 10px;padding:12px;font:13px/1.5 inherit}.ig-pane .b img{max-width:100%}
+#igNos button.on{background:#c00000;border-color:#c00000;color:#fff}#igNos{max-height:84px;overflow:auto}
 </style>
 <script>
 (function () {
@@ -5595,7 +5602,8 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     + '<textarea id="igExtra" rows="3" placeholder="More instructions only for this check (optional, one per line – Hinglish or English)"></textarea>'
     + '<div class="ig-row"><button type="button" id="igRun">🧑‍💻 Check with Claude session</button><span class="status" id="igSt"></span></div>'
     + '<pre class="ig-small" id="igLog" style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:0" hidden></pre></div>'
-    + '<div class="ig-card"><h3>3. My instruction checks</h3><div id="igJobs" class="ig-small">–</div></div>';
+    + '<div class="ig-card"><h3>3. My instruction checks</h3><div id="igJobs" class="ig-small">–</div></div>'
+    + '<div class="ig-card" id="igCmp"><h3>4. Compare</h3><div id="igCmpB" class="ig-small">Press 👁 View at a ready check: the list of problems and the marked report open here side by side, with your questions below.</div><div class="ig-row" id="igNos"></div><div id="igPanes"></div><div id="igQna"></div></div>';
   document.body.appendChild(view);
   el('igStd').value = STD;
 
@@ -5681,7 +5689,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const docList = () => window.RCKDOCS ? docKinds().reduce((a, x) => a.concat((DOC.files[x.k] || []).map(f => ({ kind: x.n, f, text: DOC.text.get(f) || '' }))), []) : [];
   function drawDocs() {
     const box = el('igDocs'); if (!window.RCKDOCS) return; box.hidden = false;
-    box.innerHTML = '<h4>📎 BIS test request and additional documents (optional)</h4><p class="rkd-h">Claude also compares the report with these documents. PDF, Word (.docx) or text files; scanned files and pictures cannot be read. Their text is sent and stored with this check.</p><div class="rkd-g">'
+    box.innerHTML = '<h4>📎 BIS test request and additional documents (optional)</h4><p class="rkd-h">Claude also compares the report with these documents. PDF, Word (.docx) or text files; scanned files and pictures cannot be read by Claude. The documents are stored with this check, so you can see them in section 4.</p><div class="rkd-g">'
       + docKinds().map(x => { const L = DOC.files[x.k] || []; return '<div class="rkd-i' + (L.length ? ' on' : '') + '"><span class="rkd-d"></span><div class="rkd-b"><b>' + esc(x.n) + '</b><small>' + esc(x.h) + '</small>' + (L.length ? '<div class="rkd-f">' + L.map((f, i) => '<span>' + esc(f.name) + (DOC.text.get(f) === '' ? ' (not readable)' : '') + '<button type="button" data-rm="' + x.k + ':' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>').join('') + '</div>' : '')
         + '</div><label class="rkd-a">+ Add<input type="file" multiple data-add="' + x.k + '"></label></div>'; }).join('') + '</div>' + (DOC.busy ? '<div class="rkd-sum">Reading…</div>' : '');
     box.querySelectorAll('[data-add]').forEach(i => i.onchange = () => addDocs(i.dataset.add, Array.from(i.files)));
@@ -5715,19 +5723,25 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       st('Reading the report…'); const b64 = await b64Of(f), P = isPdf ? await PDFREP.read(f) : null;
       st('Starting the Claude session…');
       const r = await srv('apiIgRun', { mode: 'instr', std: el('igStd').value, b64, name: f.name, groupId: g, text: extra, kind: isPdf ? 'pdf' : '', lines: P ? P.lines : null, docs, docNames: D.map(d => d.kind + ': ' + d.f.name).join('; '), facts: await factsOf(f) });
+      sendDocs(r.id, D); S.auto = r.id;
       S.job = r.id; S.seen = 0; log('Claude session started – job ' + r.id);
       st('The Claude session is checking the report (job ' + r.id + ') – this takes a few minutes. You can keep working; the files appear in "My instruction checks".', 'ok');
       jobs(); poll();
     } catch (e) { st('Not started: ' + errTxt(e), 'warn'); if (/AILOCK/.test(errTxt(e)) && window.AIGATE) AIGATE.ask(); }
     finally { b.disabled = false; }
   };
+  async function sendDocs(id, D) {   // the document files for section 4, one after the other in the background (Word / text files: their text is enough)
+    let bad = []; for (let i = 0; i < D.length; i++) { const f = D[i].f, t = /\.pdf$/i.test(f.name) ? 'application/pdf' : /\.png$/i.test(f.name) ? 'image/png' : /\.jpe?g$/i.test(f.name) ? 'image/jpeg' : ''; if (!t) continue;
+      try { if (f.size > 20 * 1048576) throw new Error('larger than 20 MB'); await srv('apiIgDoc', id, i, await b64Of(f), t); } catch (e) { bad.push(f.name + ' (' + errTxt(e) + ')'); } }
+    if (bad.length) log('Not stored for the view, only the text is there: ' + bad.join(', '));
+  }
   function poll() {
     clearTimeout(S.t); if (!S.job) return;
     S.t = setTimeout(async () => {
       try {
         const j = await srv('apiCcJob', S.job, false);
         (j.notes || []).slice(S.seen).forEach(n => log('Claude: ' + n.t)); S.seen = (j.notes || []).length;
-        if (j.st === 'done') { st('✅ Check ready – ' + ((j.result && j.result.fixes) || []).length + ' problem(s). Download the files below.', 'ok'); S.job = ''; jobs(); return; }
+        if (j.st === 'done') { st('✅ Check ready – ' + ((j.result && j.result.fixes) || []).length + ' problem(s). See section 4.', 'ok'); const id = S.job; S.job = ''; jobs(); if (S.auto === id) openView(id); return; }
         if (j.st === 'error') { st('The Claude session could not finish – see the log.', 'warn'); S.job = ''; jobs(); return; }
       } catch (e) { log('Status: ' + errTxt(e)); }
       poll();
@@ -5740,12 +5754,56 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     if (!L.length) { box.innerHTML = 'No instruction check yet.'; return; }
     box.innerHTML = '<table><tr><th>Report</th><th>Status</th><th>Files</th></tr>' + L.map(x => '<tr><td><b>' + esc(x.file) + '</b><br><span class="ig-small">' + esc(x.id) + ' · ' + esc(new Date(x.at).toLocaleString()) + (x.session ? ' · <a target="_blank" rel="noopener" href="' + esc(x.session) + '">session ↗</a>' : '') + '</span></td>'
       + '<td>' + (SL[x.st] || esc(x.st)) + (x.st === 'done' ? '<br><span class="ig-small">' + x.nFix + ' problem(s)</span>' : '') + '</td>'
-      + '<td>' + (x.st === 'done' ? '<button type="button" class="ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> ' + (x.pdf ? '' : '<button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>') + (window.RCKASK && RCKASK.ready() ? ' <button type="button" class="secondary ig-btn" data-sv="' + esc(x.id) + '">💾 Save + ask</button>' : '') : '–') + '</td></tr>').join('') + '</table>';
-    box.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { b.disabled = true; try { const x = L.find(y => y.id === b.dataset.sv); await RCKASK.fromJob(x.id, x.pdf ? await b64Of(new Blob([(await markPdf(x.id)).bytes])) : ''); } catch (e) { say(errTxt(e), true); } b.disabled = false; });
+      + '<td>' + (x.st === 'done' ? (window.PDFREP ? '<button type="button" class="ig-btn" data-vw="' + esc(x.id) + '">👁 View</button> ' : '') + '<button type="button" class="secondary ig-btn" data-f="issues" data-j="' + esc(x.id) + '">📄 Problems PDF</button> <button type="button" class="secondary ig-btn" data-f="markedPdf" data-j="' + esc(x.id) + '">📕 Marked report PDF</button> ' + (x.pdf ? '' : '<button type="button" class="secondary ig-btn" data-f="marked" data-j="' + esc(x.id) + '">📘 Marked report .docx</button>') + (window.RCKASK && RCKASK.ready() ? ' <button type="button" class="secondary ig-btn" data-sv="' + esc(x.id) + '">💾 Save + ask</button>' : '') : '–') + '</td></tr>').join('') + '</table>';
+    box.querySelectorAll('[data-vw]').forEach(b => b.onclick = () => openView(b.dataset.vw, true));
+    box.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await openView(b.dataset.sv); await RCKASK.saveJob(); } catch (e) { say(errTxt(e), true); } b.disabled = false; });
     box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => getFile(b.dataset.j, b.dataset.f, b, (L.find(y => y.id === b.dataset.j) || {}).pdf));
-    const fin = S.job && L.find(x => x.id === S.job && /^(done|error)$/.test(x.st)); if (fin) { st(fin.st === 'done' ? '✅ Check ready – ' + fin.nFix + ' problem(s). Download the files below.' : 'The Claude session could not finish.', fin.st === 'done' ? 'ok' : 'warn'); S.job = ''; clearTimeout(S.t); }
+    const fin = S.job && L.find(x => x.id === S.job && /^(done|error)$/.test(x.st)); if (fin) { st(fin.st === 'done' ? '✅ Check ready – ' + fin.nFix + ' problem(s). See section 4.' : 'The Claude session could not finish.', fin.st === 'done' ? 'ok' : 'warn'); S.job = ''; clearTimeout(S.t); if (fin.st === 'done' && S.auto === fin.id) openView(fin.id); }
     const run = L.find(x => /^(sent|working|starting)$/.test(x.st)); if (run && !S.job) { S.job = run.id; S.seen = 0; poll(); }
   }
+  // ------------------------------------------------ 4. compare (v3.14.0): problems PDF | marked report, questions below, added documents by tick
+  const V = { n: 0, on: {}, pane: {}, data: {}, info: null };
+  const u8Of = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function openView(ref, scroll) {
+    const n = ++V.n, body = el('igCmpB'); Object.keys(V.pane).forEach(shut); V.data = {}; V.info = null; el('igNos').innerHTML = ''; el('igCmp').classList.add('open'); body.textContent = 'Opening…';
+    if (scroll) el('igCmp').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    let I; try { I = await srv('apiIgView', ref); } catch (e) { if (n === V.n) body.innerHTML = '<span class="status warn">' + esc(errTxt(e)) + '</span>'; return; } if (n !== V.n) return;
+    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true };
+    if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => I.kind === 'pdf' ? b64Of(new Blob([(await get('marked')).bytes])) : '');
+    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
+    body.innerHTML = '<div class="ig-row"><b>' + esc(I.name) + '</b><span style="flex:1"></span><button type="button" class="secondary ig-btn" id="igFull">⛶ Full screen</button></div><div class="ig-row">Show: ' + T.map(x => '<label><input type="checkbox" data-pv="' + x[0] + '"' + (V.on[x[0]] ? ' checked' : '') + '> ' + esc(x[1]) + '</label>').join(' ') + '</div>'
+      + (I.docs.length ? '' : '<div>No additional documents were added to this check.</div>') + (I.marked ? '' : '<div>The marked report is not there as a PDF – download the Word file.</div>');
+    body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; panes(); });
+    el('igFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('igCmp').requestFullscreen && el('igCmp').requestFullscreen().catch(() => { });
+    const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" title="Page ' + f.page + (f.t ? ' – ' + esc(f.t) : '') + '">#' + f.no + '</button>').join('') : '';
+    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
+    panes();
+  }
+  function get(k) {   // file of a view, read once
+    if (V.data[k]) return V.data[k]; const I = V.info;
+    const p = (k === 'marked' && I.kind === 'pdf' && I.ref[0] !== 'R' ? markPdf(I.ref) : srv('apiIgViewFile', I.ref, k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
+    V.data[k] = p; p.catch(() => { if (V.data[k] === p) delete V.data[k]; }); return p;
+  }
+  function shut(k) { const p = V.pane[k]; if (!p) return; delete V.pane[k]; p.d.remove(); p.ready.then(v => v && v.close && v.close()); }
+  function panes() {
+    const I = V.info, K = ['issues', 'marked'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
+    Object.keys(V.pane).forEach(k => { if (K.indexOf(k) < 0) shut(k); });
+    K.forEach(k => {
+      if (V.pane[k]) { el('igPanes').appendChild(V.pane[k].d); return; }
+      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
+      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + '</b><button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
+      const p = V.pane[k] = { d }, b = d.querySelector('.b');
+      p.ready = (async () => { try {
+        const r = await get(k); if (V.pane[k] !== p) return null;
+        if (r.text !== undefined) { b.innerHTML = '<pre></pre>'; b.firstChild.textContent = (doc && /\.pdf$/i.test(doc.name) ? 'The file is not stored – only its text:\n\n' : '') + r.text; return zoomer(b.firstChild); }
+        if (/^image\//.test(r.type || '')) { b.innerHTML = '<img alt="">'; b.firstChild.src = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); b.firstChild.alt = doc ? doc.name : ''; return zoomer(b.firstChild); }
+        return await PDFREP.view(b, r.bytes);
+      } catch (e) { b.textContent = 'Could not be shown: ' + errTxt(e); return null; } })();
+      d.querySelectorAll('[data-z]').forEach(x => x.onclick = async () => { const v = await p.ready; if (v) v.zoom(+x.dataset.z); });
+    });
+  }
+  function zoomer(e) { let z = 1; return { zoom(k) { z = Math.min(4, Math.max(0.5, z * k)); if (e.tagName === 'IMG') { e.style.maxWidth = 'none'; e.style.width = 100 * z + '%'; } else e.style.fontSize = 13 * z + 'px'; } }; }
+  window.IGVIEW = { open: openView };
   async function markPdf(id) {   // PDF report: the marks are drawn into the original PDF here
     const j = await srv('apiCcJob', id, true); if (!j.b64) throw new Error(j.docErr || 'The report copy was not found.');
     const F = (j.result && j.result.fixes) || [], m = await PDFREP.mark(Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)), F); m.all = F.length; m.name = String(j.file).replace(/\.pdf$/i, '') + ' - marked.pdf'; return m;
@@ -5820,15 +5878,16 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 </script>
 
 <!-- v3.13.0 PdfMark – PDF reports in the Instruction check: PDFREP.read() gives the text lines with their addresses ([L12], page marks),
-     PDFREP.mark() draws the numbered problems [#n] into the original PDF. Both run in the browser; the same PDF always gives the same addresses. -->
+     PDFREP.view() shows a PDF in a box (v3.14.0). PDFREP.mark() draws the numbered problems [#n] into the original PDF. Both run in the browser; the same PDF always gives the same addresses. -->
 <script>
 (function () {
   if (window.PDFREP) return;
   const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', JS = (typeof PDFJS === 'string' && PDFJS) || 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/';
   async function pdfLib() { if (window.PDFLib) return PDFLib; await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => bad(new Error('The PDF tool could not be loaded – check the internet connection.')); document.head.appendChild(s); }); return PDFLib; }
   async function load(bytes) { const P = await pdfLib(), doc = await P.PDFDocument.load(bytes.slice(), { ignoreEncryption: true, updateMetadata: false }); if (doc.isEncrypted) throw new Error('This PDF is protected (encrypted). Save it without protection, or use the Word file.'); return { P, doc }; }
+  async function pdfJs() { const lib = await import(JS + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = JS + 'pdf.worker.min.mjs'; return lib; }
   async function lines(bytes) {
-    const lib = await import(JS + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = JS + 'pdf.worker.min.mjs';
+    const lib = await pdfJs();
     const pdf = await lib.getDocument({ data: bytes.slice() }).promise, L = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), R = [];
@@ -5845,6 +5904,25 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = pdf.numPages; await pdf.destroy(); return { L, n };
   }
   window.PDFREP = {
+    async view(box, bytes) {   // pages are drawn when they come into the box and dropped again when they are far away
+      const lib = await pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise, V = { zoom: 1, dead: false }, P = [];
+      box.innerHTML = ''; box.style.position = 'relative';
+      for (let p = 1; p <= pdf.numPages; p++) { const d = document.createElement('div'); d.style.cssText = 'margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px #0003;position:relative'; d.dataset.p = p; box.appendChild(d); P.push({ d, on: false, job: 0 }); }
+      const v0 = (await pdf.getPage(1)).getViewport({ scale: 1 }); P.forEach(x => { x.w = v0.width; x.h = v0.height; });
+      const size = x => { const w = Math.max(120, (box.clientWidth - 24) * V.zoom); x.d.style.width = w + 'px'; x.d.style.height = w * x.h / x.w + 'px'; };
+      async function paint(x) {
+        const n = ++x.job, pg = await pdf.getPage(+x.d.dataset.p), v = pg.getViewport({ scale: 1 }); if (V.dead || n !== x.job) return;
+        if (v.width !== x.w || v.height !== x.h) { x.w = v.width; x.h = v.height; size(x); }
+        const w = parseFloat(x.d.style.width), vp = pg.getViewport({ scale: Math.min(4, w / v.width * Math.min(2, window.devicePixelRatio || 1)) }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.cssText = 'width:100%;height:100%;display:block';
+        try { await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; } catch (e) { return; }
+        if (!V.dead && n === x.job && x.on) x.d.replaceChildren(c);
+      }
+      const io = new IntersectionObserver(L => L.forEach(e => { const x = P[+e.target.dataset.p - 1]; x.on = e.isIntersecting; if (x.on) paint(x); else { x.job++; x.d.replaceChildren(); } }), { root: box, rootMargin: '900px 0px' });
+      P.forEach(x => { size(x); io.observe(x.d); });
+      let last = box.clientWidth, t = 0; const redo = () => { const at = (box.scrollTop + box.clientHeight / 2) / (box.scrollHeight || 1); P.forEach(size); box.scrollTop = at * box.scrollHeight - box.clientHeight / 2; P.forEach(x => { if (x.on) paint(x); }); };
+      const ro = new ResizeObserver(() => { if (!box.clientWidth || Math.abs(box.clientWidth - last) < 4) return; last = box.clientWidth; clearTimeout(t); t = setTimeout(redo, 150); }); ro.observe(box);
+      return { pages: pdf.numPages, zoom(k) { V.zoom = Math.min(4, Math.max(0.5, V.zoom * k)); redo(); }, go(p) { const x = P[p - 1]; if (x) box.scrollTop = x.d.offsetTop - 6; }, close() { V.dead = true; io.disconnect(); ro.disconnect(); clearTimeout(t); pdf.destroy(); box.innerHTML = ''; } };
+    },
     async read(file) {   // → { lines: ['=== page 1 ===', '[L0] …'], pages }
       const b = new Uint8Array(await file.arrayBuffer()); await load(b);
       const r = await lines(b), out = []; let p = 0;
@@ -6064,12 +6142,13 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const q = id => document.getElementById(id), E = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const msg = e => String((e && e.message) || e).replace(/^(Exception|Error):\s*/i, '').replace(/^AILOCK:\s*/, '');
   const view = q('rckView'), up = view && view.querySelector('.rck-up'), STDN = { '62368': 'IS/IEC 62368-1', '13252': 'IS 13252 (Part 1)', '4250': 'IS 4250', '302': 'IS 302 (Part 1)' };
-  let HOST = up ? 'rck' : 'ig';
+  let HOST = up ? 'rck' : 'ig', J = null; const CURS = {};   // J = the check shown in section 4 of the Instruction check: { id, name, marked() }
   let L = null, ON = null, F = null, CUR = null, SHOW = '', T = null, DRAFT = '';   // F = checked file of the open report, CUR = saved report on screen
   const ask = document.createElement('section'); ask.className = 'rq'; ask.id = 'rqAsk'; ask.hidden = true;
   const list = document.createElement('section'); list.className = 'rq'; list.id = 'rqList'; list.hidden = true;
-  function place(h) { const ig = q('igView'); if (h === 'ig' ? !ig : !up) return; HOST = h; if (h === 'ig') { ig.appendChild(ask); ig.appendChild(list); } else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
+  function place(h) { const ig = q('igView'); if (h === 'ig' ? !ig : !up) return; if (h !== HOST) { const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CURS[HOST] = CUR; CUR = CURS[h] || null; HOST = h; } if (h === 'ig') { (q('igQna') || ig).appendChild(ask); ig.appendChild(list); } else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
   if (up) { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); }
+  const open = () => HOST === 'ig' ? J : F;   // the checked report that is not saved yet
   const st = (t, bad) => { const s = q('rqSt'); if (s) { s.textContent = t || ''; s.className = bad ? 'bad' : ''; } };
   const b64 = async bl => { const u = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const fail = e => { st(msg(e), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) AIGATE.ask(); };
@@ -6084,7 +6163,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     list.innerHTML = '<h3>📁 My checked reports</h3><p class="h">Saved reports with their findings and questions. Only you see them, until you share one.</p>'
       + (L.mine.length ? '<ul class="rq-l">' + L.mine.map(row).join('') + '</ul>' : '') + (L.shared.length ? '<p class="h" style="margin-top:12px"><b>Shared with me</b></p><ul class="rq-l">' + L.shared.map(row).join('') + '</ul>' : '') + '<p class="h" id="rqLs"></p>';
     const er = e => { q('rqLs').textContent = msg(e); q('rqLs').className = 'h bad'; };
-    list.querySelectorAll('[data-rqo]').forEach(b => b.onclick = async () => { b.disabled = true; try { show(await srv('apiRqGet', b.dataset.rqo)); ask.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { er(e); } b.disabled = false; });
+    list.querySelectorAll('[data-rqo]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await srv('apiRqGet', b.dataset.rqo); if (HOST === 'ig' && window.IGVIEW) { J = null; IGVIEW.open(r.meta.id); } show(r); (HOST === 'ig' && q('igCmp') || ask).scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { er(e); } b.disabled = false; });
     list.querySelectorAll('[data-rqs]').forEach(b => b.onclick = () => { SHOW = SHOW === b.dataset.rqs ? '' : b.dataset.rqs; drawList(); });
     list.querySelectorAll('[data-rqd]').forEach(b => b.onclick = async () => { const m = L.mine.find(x => x.id === b.dataset.rqd); if (!confirm('Delete the saved report "' + m.name + '" with its questions?' + (m.share.users.length + m.share.orgs.length ? ' Your co-workers lose it too.' : ''))) return; b.disabled = true; try { L = await srv('apiRqDel', m.id); if (CUR && CUR.meta.id === m.id) { CUR = null; clearTimeout(T); draw(); } drawList(); } catch (e) { b.disabled = false; er(e); } });
     const go = q('rqShGo'); if (go) go.onclick = async () => { go.disabled = true; try { L = await srv('apiRqShare', SHOW, q('rqShU').value, Array.from(list.querySelectorAll('[data-rqorg]')).filter(x => x.checked).map(x => x.dataset.rqorg)); SHOW = ''; drawList(); q('rqLs').textContent = '✔ Sharing saved.'; } catch (e) { go.disabled = false; er(e); } };
@@ -6092,16 +6171,16 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   function shareHtml(m) {
     return '<div style="flex:1 1 100%"><label>User nos. of co-workers (comma between them) <input id="rqShU" placeholder="GCL-U0007, GCL-U0012" value="' + E(m.share.users.map(x => x.no).join(', ')) + '"></label>'
       + (L.orgs.length ? '<div class="r">Everybody in my lab: ' + L.orgs.map(o => '<label><input type="checkbox" data-rqorg="' + E(o.id) + '"' + (m.share.orgs.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + E(o.name) + '</label>').join(' ') + '</div>' : '')
-      + '<p class="h">Co-workers can open and download the report, read the questions and ask new ones. Empty = not shared.</p><button type="button" class="small" id="rqShGo">Save sharing</button></div>';
+      + '<p class="h">Co-workers can open and download the report (with the list of problems and the added documents of an Instruction check), read the questions and ask new ones. Empty = not shared.</p><button type="button" class="small" id="rqShGo">Save sharing</button></div>';
   }
   // ---------------------------------------------------------------- the open report: save, findings, questions
   const SRC = { claude: '🧑‍💻 Claude', memory: '📚 Saved answer (approved by the admin)', tool: '🧮 Reason of the report tool' };
   function show(r) { CUR = r; DRAFT = ''; draw(); poll(); }
   function draw() {
     const old = q('rqQ'); if (old) DRAFT = old.value;
-    if (ON === false || (!CUR && (HOST === 'ig' || !F))) { ask.hidden = true; return; } ask.hidden = false;
+    if (ON === false || (!CUR && !open())) { ask.hidden = true; return; } ask.hidden = false;
     const m = CUR && CUR.meta;
-    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : F.name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question the checked report is stored in the portal') + '</p>'
+    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : open().name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question the checked report is stored in the portal') + '</p>'
       + (m ? '' : '<button type="button" class="secondary small" id="rqSave">💾 Save checked report</button>')
       + (m ? '<div class="r"><button type="button" class="secondary small" id="rqDl">⬇ Checked report</button></div><details><summary>Findings (' + CUR.issues.length + ')</summary><div class="rq-t"><table><tr><th>No.</th><th>Where</th><th>Finding</th></tr>' + CUR.issues.map(x => '<tr><td>' + x.no + '</td><td>' + E(x.where) + '</td><td><b>' + (x.sev === 'err' ? '✗ ' : x.sev === 'warn' ? '! ' : '') + E(x.t) + '</b>' + (x.d ? '<br>' + E(x.d) : '') + (x.why ? '<br><small>Why: ' + E(x.why) + '</small>' : '') + '</td></tr>').join('') + '</table></div></details>' : '')
       + '<div class="rq-qa">' + (m ? CUR.qa : []).map(x => '<div id="rq_' + E(x.id) + '"><div class="q">' + E(x.q) + '</div><small>' + E(x.by) + ' · ' + E(x.at) + '</small><div class="a">' + (x.st === 'done' ? E(x.a) : x.st === 'late' ? '<span class="bad">No answer came from Claude. Please ask again.</span>' : '<span class="rck-busy"></span>Claude is reading the report – this can take a few minutes. You can leave this page; the answer stays here.') + '</div>'
@@ -6115,10 +6194,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   const busy = on => ask.querySelectorAll('button').forEach(b => b.disabled = on);
   async function save() {
-    const f = F; st('Saving the checked report…');
-    const r = await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
-    if (F === f) { CUR = r; draw(); } try { await load(); } catch (e) { }
-    return F === f;
+    const f = open(); st('Saving the checked report…');
+    const r = f.marked ? await srv('apiRqFromJob', f.id, await f.marked()) : await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
+    if (open() === f) { CUR = r; draw(); } try { await load(); } catch (e) { }
+    return open() === f;
   }
   async function send(t, claude) {
     t = String(t || '').trim(); if (t.length < 4) { st('Write your question.', true); return; }
@@ -6138,7 +6217,11 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const facts = D => { const T0 = D.tip || {}, on = o => Object.keys(o || {}).filter(k => o[k]).sort().join(', '); return { cls: T0.cls || '', ptype: D.ptype || '', conn: on(T0.conn), out: (D.outputs || []).map(o => o.V + 'V ' + o.I + 'A').join('; ') }; };
   window.RCKASK = {
     place, facts, ready: () => ON === true,
-    async fromJob(id, file) { show(await srv('apiRqFromJob', id, file || '')); ask.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { await load(); } catch (e) { } },   // Instruction check → saved report
+    async job(id, name, marked) {   // section 4 of the Instruction check: questions about this check (saved with the first question)
+      const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CUR = null; J = { id, name, marked }; draw(); const j = J, m = L && L.mine.find(x => x.job === id);
+      if (m) try { const r = await srv('apiRqGet', m.id); if (J === j && HOST === 'ig') show(r); } catch (e) { }
+    },
+    async saveJob() { if (!CUR) await save(); st('✔ Saved in "My checked reports".'); },
     fresh() { F = null; CUR = null; DRAFT = ''; const o = q('rqQ'); if (o) o.value = ''; clearTimeout(T); draw(); },   // another report is being checked
     file(blob, fileName, S, x) {   // after "Report with marks / comments" was made
       const D = S.D || {};
