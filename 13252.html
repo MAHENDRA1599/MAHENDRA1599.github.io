@@ -5865,6 +5865,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 .ig-pane .b{flex:1;overflow:auto;background:#dfe5ec;padding:12px 12px 2px}.ig-pane .b pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;margin:0 0 10px;padding:12px;font:13px/1.5 inherit}.ig-pane .b img{max-width:100%}
 #igPanes .tk{display:flex;justify-content:center;align-items:flex-start;cursor:pointer;margin:0}#igPanes .tk input{width:17px;height:17px;margin:0;cursor:pointer;flex:none}#igPanes .tk:has(input:disabled){cursor:default}
 #igPanes .pale{background:#fff;opacity:.68;pointer-events:none}#igMiss{background:#fff;margin:0 0 8px;padding:6px 8px;font-size:12px}#igSkN{font-weight:400;color:#5f6670}
+#igEdB{border:2px solid #0f6cbd;border-radius:12px;padding:12px 14px;margin:8px 0;max-height:72vh;overflow:auto;background:var(--card,#fff)}#igCmp:fullscreen #igEdB{max-height:60vh;flex:none}
+#igEdB .e{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.25fr);gap:4px 12px;padding:9px 0;border-top:1px solid #d9e1ea;align-items:start}#igEdB textarea{width:100%;box-sizing:border-box;min-height:42px;height:42px;margin:0;resize:vertical}#igEdB del{color:#b3261e;overflow-wrap:anywhere}#igEdB .own{color:#8a4b00}#igEdB .ok{color:#1a7f4b}
+#igPanes .spot{background:#16a34a;opacity:.2;pointer-events:none}#igPanes .nospot .spot{display:none}#igPanes .fail{background:#fff4e5;padding:8px 10px;margin:0 0 8px;font-size:13px}
+@media(max-width:700px){#igEdB .e{grid-template-columns:minmax(0,1fr)}}
 #igNos button.off{opacity:.4;text-decoration:line-through}
 #igNos button.on{background:#c00000;border-color:#c00000;color:#fff}#igNos{max-height:84px;overflow:auto}
 </style>
@@ -5892,7 +5896,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     + '<div class="ig-row"><button type="button" id="igRun">🧑‍💻 Check with Claude session</button><span class="status" id="igSt"></span></div>'
     + '<pre class="ig-small" id="igLog" style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:0" hidden></pre></div>'
     + '<div class="ig-card"><h3>3. My instruction checks</h3><div id="igJobs" class="ig-small">–</div></div>'
-    + '<div class="ig-card" id="igCmp"><h3>4. Compare</h3><div id="igCmpB" class="ig-small">Press 👁 View at a ready check: the list of problems and the marked report open here side by side, with your questions below.</div><div class="ig-row" id="igNos"></div><div id="igPanes"></div><div id="igQna"></div></div>';
+    + '<div class="ig-card" id="igCmp"><h3>4. Compare</h3><div id="igCmpB" class="ig-small">Press 👁 View at a ready check: the list of problems and the marked report open here side by side, with your questions below.</div><div class="ig-row" id="igNos"></div><div id="igEdB" hidden></div><div id="igPanes"></div><div id="igQna"></div></div>';
   document.body.appendChild(view);
   el('igStd').value = STD;
 
@@ -6057,22 +6061,22 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = ++V.n, body = el('igCmpB'); Object.keys(V.pane).forEach(shut); V.data = {}; V.info = null; el('igNos').innerHTML = ''; el('igCmp').classList.add('open'); body.textContent = 'Opening…';
     if (scroll) el('igCmp').scrollIntoView({ behavior: 'smooth', block: 'start' });
     let I; try { I = await srv('apiIgView', ref); } catch (e) { if (n === V.n) body.innerHTML = '<span class="status warn">' + esc(errTxt(e)) + '</span>'; return; } if (n !== V.n) return;
-    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
+    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.ed = {}; el('igEdB').hidden = true; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
     if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => { await flush(); return I.kind === 'pdf' ? b64Of(new Blob([(await fileOf('marked')).bytes])) : ''; });
-    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
+    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['edited', '✅ Edited report', I.edit || (I.mine && I.fixes.length)], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
     body.innerHTML = '<div class="ig-row"><b>' + esc(I.name) + '</b><span style="flex:1"></span><button type="button" class="secondary ig-btn" id="igFull">⛶ Full screen</button></div><div class="ig-row">Show: ' + T.map(x => '<label><input type="checkbox" data-pv="' + x[0] + '"' + (V.on[x[0]] ? ' checked' : '') + '> ' + esc(x[1]) + '</label>').join(' ') + '</div>'
       + (I.docs.length ? '' : '<div>No additional documents were added to this check.</div>') + (I.marked ? '' : '<div>The marked report is not there as a PDF – download the Word file.</div>');
-    body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; panes(); });
+    body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; if (c.dataset.pv === 'edited' && c.checked && !I.edit) { c.checked = V.on.edited = false; editList(); return; } panes(); });
     el('igFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('igCmp').requestFullscreen && el('igCmp').requestFullscreen().catch(() => { });
     const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" data-no="' + f.no + '"' + (V.skip.has(f.no) ? ' data-off' : '') + ' title="Page ' + f.page + (f.should ? ' – ' + esc(f.should.slice(0, 160)) : '') + '">#' + f.no + '</button>').join('') : '';
-    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const L = V.pane.issues; if (L) L.ready.then(v => { const r = v && v.at && v.at(+b.dataset.no); if (r) v.go(r.p, r.y0); }); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
+    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const L = V.pane.issues; if (L) L.ready.then(v => { const r = v && v.at && v.at(+b.dataset.no); if (r) v.go(r.p, r.y0); }); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); const e = V.pane.edited, w = e && await e.ready; if (w && w.go) { const q = w.spot && w.spot[+b.dataset.no]; w.go(q ? q.p : +b.dataset.go, q ? q.y : 0); } });
     fullTx(); offs(); panes();
   }
   const fullTx = () => { const b = el('igFull'); if (b) b.textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; };
   document.addEventListener('fullscreenchange', fullTx);
   function get(k) {   // file of a view, read once
     if (V.data[k]) return V.data[k]; const I = V.info;
-    const p = (k === 'marked' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.mark(o.bytes, I.fixes.filter(f => !V.skip.has(f.no)))).then(m => ({ bytes: m.bytes, type: 'application/pdf' })) : srv('apiIgViewFile', I.ref, k === 'pdf' ? 'issues' : k === 'issues' ? 'issuesall' : k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
+    const p = (k === 'edited' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.edit(o.bytes, I.edit.edits.map(x => { const f = I.fixes.find(y => y.no === x.no); return { no: x.no, ref: f.ref, find: f.find, text: x.text }; }))).then(r => ({ ...r, type: 'application/pdf' })) : k === 'marked' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.mark(o.bytes, I.fixes.filter(f => !V.skip.has(f.no)))).then(m => ({ bytes: m.bytes, type: 'application/pdf' })) : srv('apiIgViewFile', I.ref, k === 'pdf' ? 'issues' : k === 'issues' ? 'issuesall' : k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
     V.data[k] = p; p.catch(() => { if (V.data[k] === p) delete V.data[k]; }); return p;
   }
   // ---- v3.15.0: points the member does not need are left out of the downloaded files (saved with the check, apiIgSkip)
@@ -6083,7 +6087,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   function offs() { document.querySelectorAll('#igNos [data-no]').forEach(b => b.classList.toggle('off', V.skip.has(+b.dataset.no))); document.querySelectorAll('#igPanes [data-tk]').forEach(c => { c.checked = !V.skip.has(+c.dataset.tk); }); document.querySelectorAll('#igPanes [data-pl]').forEach(d => { d.hidden = !V.skip.has(+d.dataset.pl); }); note(); }
   function note(err) { const s = el('igSkN'), u = el('igUpd'); if (u) u.hidden = !V.stale; if (!s) return; const a = V.info.fixes.length; s.textContent = err ? ' · ' + err : V.skip.size || V.dirty ? ' · ' + (a - V.skip.size) + ' of ' + a + ' points ticked' + (V.dirty ? ', saving…' : ', saved') : ''; s.style.color = err ? '#c00000' : ''; }
-  function chosen() { V.dirty = (V.dirty || 0) + 1; V.stale = true; delete V.data.marked; delete V.data.pdf; offs(); clearTimeout(V.t); V.t = setTimeout(() => flush().catch(() => { }), 900); }
+  function chosen() { V.dirty = (V.dirty || 0) + 1; V.stale = true; delete V.data.marked; delete V.data.pdf; offs(); if (!el('igEdB').hidden) editList(); clearTimeout(V.t); V.t = setTimeout(() => flush().catch(() => { }), 900); }
   async function redraw() { const n = V.n, u = el('igUpd'); u.disabled = true; try { await flush(); if (n !== V.n) return; const o = V.pane.marked, at = o ? o.d.querySelector('.b').scrollTop : 0; V.stale = false; shut('marked'); panes(); const p = V.pane.marked, v = p && await p.ready; if (v && at) p.d.querySelector('.b').scrollTop = at; } catch (e) { u.disabled = false; } }
   async function ticks(b, v) {   // v3.15.1: a small tick in the margin of the Problems PDF before every row
     const I = V.info, nos = I.fixes.map(f => f.no), n = V.n, R = await v.rows(nos); if (n !== V.n) return;
@@ -6092,26 +6096,55 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const miss = nos.filter(x => !R.some(r => r.no === x && r.parts.length)); if (miss.length) { const m = document.createElement('div'); m.id = 'igMiss'; m.textContent = 'Points without a tick in the PDF: '; miss.forEach(x => { const l = box(x); l.style.display = 'inline-flex'; l.append(' #' + x); l.style.marginRight = '10px'; m.appendChild(l); }); b.insertBefore(m, b.firstChild); }
     v.at = no => { const r = R.find(y => y.no === no); return r && r.parts[0]; }; offs();
   }
+  // ---- v3.16.0: edited copy of the report (apiIgEditSave; Word on the server, PDF in the browser with PdfEdit.html)
+  const DESC = /^(should|must|make|write|check|confirm|attach|add|remove|delete|fail against|as per|according|correct|change|mention|either|limit as)\b|\b(hona chahiye|karein|likhein|hoga)\b/i;
+  function own(f) { const t = String(f.find).trim(); return f.kind === 'reading' || f.kind === 'verdict' || /^(p|f|n\/?a|pass|fail|--?)$/i.test(t) || /^[\d.,\s±<>≤≥~%°/-]+\s*(v|a|ma|w|kv|hz|mm|cm|kg|g|n|j|c|°c|k|s|min|h|ω|ohm|mω|%|va|vdc|vac|v d\.c\.)?$/i.test(t) || /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/.test(t); }   // readings, verdicts and dates: the member writes the value
+  function suggest(f) { const r = String(f.rep || '').trim(), n = String(f.find).length; return !r || r === String(f.find).trim() || own(f) || DESC.test(r) || r.length > Math.max(40, n * 3) ? '' : r; }
+  const textOf = f => { if (V.ed[f.no] !== undefined) return V.ed[f.no]; const x = V.info.edit && V.info.edit.edits.find(y => y.no === f.no); return x ? x.text : suggest(f); };
+  const changes = () => V.info.fixes.filter(f => !V.skip.has(f.no) && f.find).map(f => ({ no: f.no, text: String(textOf(f)).replace(/\s+/g, ' ').trim() })).filter(x => x.text && x.text !== V.info.fixes.find(f => f.no === x.no).find);
+  function editList() {
+    const I = V.info, b = el('igEdB'), F = I.fixes.filter(f => !V.skip.has(f.no) && f.find), T = I.kind === 'pdf' ? 'PDF' : 'Word file'; if (!I.mine) return; b.hidden = false;
+    b.innerHTML = '<h3 style="margin:0">✏️ What changes in the report</h3><p class="ig-small" style="margin:4px 0 8px">The ' + F.length + ' ticked points. Check the new text and correct it if needed. An empty box = the report stays as it is at this place. Readings, verdicts and dates are never filled in for you: write only values that were really measured.' + (I.kind === 'pdf' ? ' In a PDF a longer text is written smaller so that it fits its cell.' : '') + '</p>'
+      + F.map(f => '<div class="e"><div><b>#' + f.no + '</b>' + (f.page ? '<br><button type="button" class="secondary ig-btn" data-eg="' + f.no + '">p. ' + f.page + '</button>' : '') + '</div><div><b>' + esc(f.where) + '</b><br><del>' + esc(f.find) + '</del></div><div><textarea data-ed="' + f.no + '" maxlength="800" aria-label="New text of point ' + f.no + '" placeholder="Write the right text">' + esc(textOf(f)) + '</textarea><span class="ig-small ' + (own(f) ? 'own' : '') + '">' + (own(f) ? 'Reading, verdict or date – write the right value yourself. ' : '') + (f.should && f.should !== textOf(f) ? 'Should be: ' + esc(f.should) : '') + '</span></div></div>').join('')
+      + '<div class="ig-row" style="position:sticky;bottom:-12px;background:inherit;padding:10px 0;margin:0;border-top:1px solid #d9e1ea"><button type="button" id="igEdGo"></button><button type="button" class="secondary" id="igEdX">Close</button><span id="igEdS" role="status"></span></div>';
+    const cnt = () => { const n = changes().length; el('igEdGo').textContent = 'Make the edited ' + T + ' (' + n + ' change' + (n === 1 ? '' : 's') + ')'; el('igEdGo').disabled = !n; }; cnt();
+    b.querySelectorAll('[data-ed]').forEach(t => t.oninput = () => { V.ed[t.dataset.ed] = t.value; cnt(); });
+    b.querySelectorAll('[data-eg]').forEach(x => x.onclick = () => { const g = document.querySelector('#igNos [data-no="' + x.dataset.eg + '"]'); if (g) g.click(); });
+    el('igEdX').onclick = () => { b.hidden = true; };
+    el('igEdGo').onclick = async () => {
+      const n = V.n, go = el('igEdGo'), s = el('igEdS'), list = changes(); go.disabled = true; s.textContent = 'Making the edited report…';
+      try { await flush(); const r = await srv('apiIgEditSave', I.ref, list); if (n !== V.n) return; I.edit = r; V.ed = {}; delete V.data.edited; shut('edited'); V.on.issues = false; V.on.marked = I.marked; V.on.edited = true; document.querySelectorAll('#igCmpB [data-pv]').forEach(c => { c.checked = !!V.on[c.dataset.pv]; }); b.hidden = true; panes(); el('igPanes').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      catch (e) { if (n === V.n) { s.textContent = errTxt(e); go.disabled = false; } }
+    };
+  }
+  function editedView(d, b, v, r) {   // green places (only on the screen) and the points that could not be changed
+    const I = V.info, fail = (r.fail || I.edit.fail || []), n = I.edit.edits.length - fail.length, S = r.spots || []; v.spot = {};
+    S.forEach(q => { const x = document.createElement('div'); x.className = 'spot'; v.put(q.p, x, q); v.spot[q.no] = q; });
+    d.querySelector('.t b').insertAdjacentHTML('beforeend', '<span style="font-weight:400;color:#5f6670"> · ' + n + ' change' + (n === 1 ? '' : 's') + '</span>');
+    const c = d.querySelector('[data-col]'); if (c) { c.hidden = !S.length; c.onclick = () => { c.textContent = b.classList.toggle('nospot') ? 'Show changes' : 'Hide colour'; }; }
+    if (fail.length || r.hidden) { const m = document.createElement('div'); m.className = 'fail'; m.textContent = (fail.length ? 'Not changed – please correct by hand: ' + fail.map(x => '#' + x.no + ' (' + x.why + ')').join(', ') + '. ' : '') + (r.hidden ? 'At ' + r.hidden + ' place(s) the old text is only covered in this PDF: you do not see it, but a search or copy can still find it. Use the Word file if that matters.' : ''); b.insertBefore(m, b.firstChild); }
+  }
   async function fileOf(k) {   // file for a download: always with the current choice
-    const I = V.info; await flush(); const r = await get(k); return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + (k === 'pdf' ? ' - problems.pdf' : ' - marked.pdf') };
+    const I = V.info; await flush(); const r = await get(k); if (k === 'edited' || k === 'editedw') return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + ' - edited.' + (k === 'editedw' ? 'docx' : 'pdf') }; return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + (k === 'pdf' ? ' - problems.pdf' : ' - marked.pdf') };
   }
   function give(r) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
   function shut(k) { const p = V.pane[k]; if (!p) return; delete V.pane[k]; p.d.remove(); p.ready.then(v => v && v.close && v.close()); }
   function panes() {
-    const I = V.info, K = ['issues', 'marked'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
+    const I = V.info, K = ['issues', 'marked', 'edited'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
     Object.keys(V.pane).forEach(k => { if (K.indexOf(k) < 0) shut(k); });
     K.forEach(k => {
       if (V.pane[k]) { el('igPanes').appendChild(V.pane[k].d); return; }
-      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
-      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + (k === 'issues' ? '<span id="igSkN" role="status"></span>' : '') + '</b>' + (k === 'marked' ? '<button type="button" class="ig-btn" id="igUpd" hidden>↻ Update marks</button>' : '') + (k === 'issues' || k === 'marked' ? '<button type="button" class="ig-btn" data-dl="' + (k === 'issues' ? 'pdf' : k) + '">⬇ PDF</button>' : '') + '<button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
+      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : k === 'edited' ? '✅ Edited report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
+      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + (k === 'issues' ? '<span id="igSkN" role="status"></span>' : '') + '</b>' + (k === 'marked' ? '<button type="button" class="ig-btn" id="igUpd" hidden>↻ Update marks</button>' + (I.mine && I.fixes.length ? '<button type="button" class="ig-btn" id="igEdit">✏️ Edit report accordingly</button>' : '') : '') + (k === 'edited' ? '<button type="button" class="secondary ig-btn" data-col hidden>Hide colour</button>' + (I.kind === 'pdf' ? '' : '<button type="button" class="ig-btn" data-dl="editedw">⬇ Word</button>') : '') + (k === 'issues' || k === 'marked' || k === 'edited' ? '<button type="button" class="ig-btn" data-dl="' + (k === 'issues' ? 'pdf' : k) + '">⬇ PDF</button>' : '') + '<button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
       const p = V.pane[k] = { d }, b = d.querySelector('.b');
-      d.querySelectorAll('[data-dl]').forEach(x => x.onclick = async () => { x.disabled = true; x.textContent = 'Preparing…'; try { give(await fileOf(x.dataset.dl)); } catch (e) { say(errTxt(e), true); note('Not downloaded: ' + errTxt(e)); } x.disabled = false; x.textContent = '⬇ PDF'; });
+      d.querySelectorAll('[data-dl]').forEach(x => x.onclick = async () => { const tx = x.textContent; x.disabled = true; x.textContent = 'Preparing…'; try { give(await fileOf(x.dataset.dl)); } catch (e) { say(errTxt(e), true); note('Not downloaded: ' + errTxt(e)); } x.disabled = false; x.textContent = tx; });
+      if (k === 'marked' && el('igEdit')) el('igEdit').onclick = () => { if (!el('igEdB').hidden) { el('igEdB').hidden = true; return; } editList(); el('igEdB').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
       if (k === 'marked') { V.stale = false; el('igUpd').onclick = redraw; } note();
       p.ready = (async () => { try {
         if (V.dirty && k === 'marked') await flush(); const r = await get(k); if (V.pane[k] !== p) return null;
         if (r.text !== undefined) { b.innerHTML = '<pre></pre>'; b.firstChild.textContent = (doc && /\.pdf$/i.test(doc.name) ? 'The file is not stored – only its text:\n\n' : '') + r.text; return zoomer(b.firstChild); }
         if (/^image\//.test(r.type || '')) { b.innerHTML = '<img alt="">'; b.firstChild.src = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); b.firstChild.alt = doc ? doc.name : ''; return zoomer(b.firstChild); }
-        const v = await PDFREP.view(b, r.bytes); if (k === 'issues' && I.fixes.length) await ticks(b, v).catch(e => note('Ticks could not be shown: ' + errTxt(e))); return v;
+        const v = await PDFREP.view(b, r.bytes); if (k === 'edited') editedView(d, b, v, r); if (k === 'issues' && I.fixes.length) await ticks(b, v).catch(e => note('Ticks could not be shown: ' + errTxt(e))); return v;
       } catch (e) { b.textContent = 'Could not be shown: ' + errTxt(e); return null; } })();
       d.querySelectorAll('[data-z]').forEach(x => x.onclick = async () => { const v = await p.ready; if (v) v.zoom(+x.dataset.z); });
     });
@@ -6206,7 +6239,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const pdf = await lib.getDocument({ data: bytes.slice() }).promise, L = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), R = [];
-      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = lib.Util.transform(vp.transform, i.transform); return { s: i.str.replace(/\s+/g, ' '), x: t[4], y: t[5], w: i.width || 0, m: i.transform }; });
+      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = lib.Util.transform(vp.transform, i.transform); return { s: i.str.replace(/\s+/g, ' '), x: t[4], y: t[5], w: i.width || 0, m: i.transform, f: i.fontName }; });
       it.sort((a, b) => a.y - b.y || a.x - b.x);
       it.forEach(i => { let l = null; for (let k = R.length - 1; k >= 0 && k >= R.length - 8; k--) if (Math.abs(R[k].y - i.y) < 2.6) { l = R[k]; break; } if (l) l.it.push(i); else R.push({ pg: p, y: i.y, it: [i] }); });
       R.forEach(l => {   // text of the line; every item remembers where it stands in it (at … to)
@@ -6219,6 +6252,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = pdf.numPages; await pdf.destroy(); return { L, n };
   }
   window.PDFREP = {
+    tools: { pdfLib, pdfJs, load, lines },   // for PdfEdit.html
     async view(box, bytes) {   // pages are drawn when they come into the box and dropped again when they are far away
       const lib = await pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise, V = { zoom: 1, dead: false }, P = [];
       box.innerHTML = ''; box.style.position = 'relative';
@@ -6274,6 +6308,138 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
         pg.drawText(lab, { x: last.p[0] + last.u[0] * (1 + sh), y: last.p[1] + last.u[1] * (1 + sh), size: 7, font, color: P.rgb(0.8, 0, 0), rotate: P.radians(Math.atan2(last.u[1], last.u[0])) }); n++;
       });
       return { bytes: await doc.save(), n };
+    }
+  };
+})();
+</script>
+
+<!-- v3.16.0 PdfEdit – PDFREP.edit(): makes the edited copy of a PDF report (Instruction check, "Edit report accordingly").
+     The old text is taken out of the page content (not only covered), the new text is written at its place in the same size and colour with an Arial / Times like font
+     (files in pdf/ of the website). Every page is read again afterwards; where the old text could not be taken out safely, it is covered instead and counted in "hidden". -->
+<script>
+(function () {
+  if (!window.PDFREP || PDFREP.edit) return;
+  const BASE = new URL('pdf/', location.href.replace(/[?#].*$/, '')).href, squash = s => String(s).replace(/[\s|]+/g, '');
+  let kit = null; const files = {};
+  async function fontkit_() { if (window.fontkit) return window.fontkit; kit = kit || new Promise((ok, bad) => { const s = document.createElement('script'); s.src = BASE + 'fontkit.js'; s.onload = ok; s.onerror = () => { kit = null; bad(new Error('The font tool could not be loaded – check the internet connection.')); }; document.head.appendChild(s); }); await kit; return window.fontkit; }
+  async function ttf(n) { if (!files[n]) { const r = await fetch(BASE + n + '.ttf'); if (!r.ok) throw new Error('A font could not be loaded.'); files[n] = new Uint8Array(await r.arrayBuffer()); } return files[n]; }
+
+  // ---- page content: where every text-showing operator starts (user space), its byte range and the fill colour
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  function shows(s) {
+    const out = [], WS = /[\s\0]/, n = s.length; let i = 0, ops = [], G = { m: [1, 0, 0, 1, 0, 0], col: null, sz: 1, tl: 0, tz: 1 }, tm = [1, 0, 0, 1, 0, 0], lm = tm, fresh = false; const st = [];
+    const num = k => { const o = ops[ops.length - k]; return o && o.t === 'n' ? o.v : 0; }, move = (x, y) => { lm = mul([1, 0, 0, 1, x, y], lm); tm = lm; fresh = true; };
+    const str = () => { let d = 0, a = i; do { const c = s[i]; if (c === '\\') i++; else if (c === '(') d++; else if (c === ')') d--; i++; } while (d && i < n); return s.slice(a, i); };
+    while (i < n) {
+      const c = s[i], a = i;
+      if (WS.test(c)) { i++; continue; }
+      if (c === '%') { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+      if (c === '(') { str(); ops.push({ t: 's', a }); continue; }
+      if (c === '<' && s[i + 1] !== '<') { i = s.indexOf('>', i) + 1 || n; ops.push({ t: 's', a }); continue; }
+      if (c === '<' || c === '>') { i += 2; continue; }
+      if (c === '[') { let first = null; i++; while (i < n && s[i] !== ']') { if (s[i] === '(') { str(); if (first === null) first = 0; } else if (s[i] === '<') { i = s.indexOf('>', i) + 1 || n; if (first === null) first = 0; } else { const m = /^[-+.\d]+/.exec(s.slice(i, i + 24)); if (m) { if (first === null || first < 0 || first > 0) first = (first || 0) + parseFloat(m[0]); i += m[0].length; } else i++; } } i++; ops.push({ t: 'a', a, lead: first || 0 }); continue; }
+      if (c === '/') { i++; while (i < n && !/[\s\0()<>\[\]{}\/%]/.test(s[i])) i++; ops.push({ t: 'm', a }); continue; }
+      const m = /^[-+.\d][\d.\-]*/.exec(s.slice(i, i + 40)); if (m) { i += m[0].length; ops.push({ t: 'n', a, v: parseFloat(m[0]) || 0 }); continue; }
+      let j = i; while (j < n && !/[\s\0()<>\[\]{}\/%]/.test(s[j])) j++; if (j === i) { i++; continue; } const op = s.slice(i, j); i = j;
+      if (op === 'BI') { const e = /\sEI(?=[\s\0])/g; e.lastIndex = s.indexOf('ID', i); i = e.exec(s) ? e.lastIndex : n; ops = []; continue; }
+      if (op === 'q') st.push({ ...G }); else if (op === 'Q') G = st.pop() || G;
+      else if (op === 'cm') G.m = mul([num(6), num(5), num(4), num(3), num(2), num(1)], G.m);
+      else if (op === 'BT') { tm = lm = [1, 0, 0, 1, 0, 0]; fresh = true; }
+      else if (op === 'Tm') { tm = lm = [num(6), num(5), num(4), num(3), num(2), num(1)]; fresh = true; }
+      else if (op === 'Td') move(num(2), num(1)); else if (op === 'TD') { G.tl = -num(1); move(num(2), num(1)); } else if (op === 'T*') move(0, -G.tl);
+      else if (op === 'TL') G.tl = num(1); else if (op === 'Tf') G.sz = num(1); else if (op === 'Tz') G.tz = num(1) / 100;
+      else if (op === 'g') G.col = ['g', num(1)]; else if (op === 'rg') G.col = ['rg', num(3), num(2), num(1)]; else if (op === 'k') G.col = ['k', num(4), num(3), num(2), num(1)]; else if (op === 'cs') G.col = null;
+      else if ((op === 'sc' || op === 'scn') && ops.every(o => o.t === 'n')) G.col = ops.length === 1 ? ['g', num(1)] : ops.length === 3 ? ['rg', num(3), num(2), num(1)] : ops.length === 4 ? ['k', num(4), num(3), num(2), num(1)] : null;
+      else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
+        if (op === "'" || op === '"') move(0, -G.tl); const o = ops[ops.length - 1];
+        if (o) { const M = mul([1, 0, 0, 1, -(o.lead || 0) / 1000 * G.sz * G.tz, 0], mul(tm, G.m)); out.push({ a: o.a, b: i, op, x: M[4], y: M[5], cont: !fresh, col: G.col }); } fresh = false;
+      }
+      ops = [];
+    }
+    return out;
+  }
+  function content(P, doc, page) {
+    const N = page.node, C = N.Contents(); if (!C) return ''; const L = C instanceof P.PDFArray ? Array.from({ length: C.size() }, (_, k) => C.lookup(k)) : [C]; let out = '';
+    L.forEach(x => { const u = x instanceof P.PDFRawStream ? P.decodePDFRawStream(x).decode() : x.getContents(); for (let k = 0; k < u.length; k += 0x8000) out += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); out += '\n'; }); return out;
+  }
+  // where a text stands in a line: a whole cell first, then a whole word, then anywhere
+  function locate(t, find) {
+    const q = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), last = re => { let m, r = -1; while ((m = re.exec(t))) { r = m.index + m[1].length; re.lastIndex = r + 1; if (find.length > 3) break; } return r; };   // a short text (verdict) is the last one of its line
+    let at = last(new RegExp('(^|\\| )(' + q + ')(?= \\||$)', 'g')); if (at < 0) at = last(new RegExp('(^|[^A-Za-z0-9])(' + q + ')(?![A-Za-z0-9])', 'g')); return at < 0 && find.length > 2 ? t.indexOf(find) : at;
+  }
+
+  PDFREP.edit = async function (bytes, edits) {   // edits: [{ no, ref, find, text }] → { bytes, done: [no], fail: [{ no, why }], hidden, spots: [{ no, p, x, y, w, h }] }
+    const T = PDFREP.tools, { L } = await T.lines(bytes), kitLib = await fontkit_(), fail = [], J = {};
+    edits.forEach(e => {
+      const find = String(e.find || ''), text = String(e.text || '').replace(/\s+/g, ' ').trim(), m = /^L(\d+)$/.exec(e.ref || ''); let l = m && L[+m[1]], at = l && find ? locate(l.text, find) : -1;
+      if (at < 0 && find) { const h = L.filter(x => locate(x.text, find) >= 0); if (h.length === 1) { l = h[0]; at = locate(l.text, find); } }
+      if (at < 0) { fail.push({ no: e.no, why: 'the text was not found in the PDF' }); return; }
+      (J[l.pg] = J[l.pg] || []).push({ l, x: { no: e.no, at, to: at + find.length, text } });
+    });
+    const lib = await T.pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise;
+    for (const p in J) {   // look of the text and free room in the cell, from the drawn page
+      const pg = await pdf.getPage(+p), K = 2, vp = pg.getViewport({ scale: K }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height); const g = c.getContext('2d', { willReadFrequently: true }); await pg.render({ canvasContext: g, viewport: vp }).promise;
+      const D = g.getImageData(0, 0, c.width, c.height).data, px = (x, y) => { const v = vp.convertToViewportPoint(x, y), X = Math.round(v[0]), Y = Math.round(v[1]); if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) return null; const k = (Y * c.width + X) * 4; return [D[k], D[k + 1], D[k + 2]]; };
+      const wall = (i, j) => {   // is there a cell border between two words of a line?
+        const t = i.m, d = Math.hypot(t[0], t[1]) || 1, u = [t[0] / d, t[1] / d], h = Math.hypot(t[2], t[3]) || d, v = [t[2] / h, t[3] / h], to = (j.m[4] - t[4]) * u[0] + (j.m[5] - t[5]) * u[1];
+        for (let r = i.w - 0.5; r <= to + 0.5; r += 0.25) { let all = true; for (let q = -0.25; q <= 0.96; q += 0.15) { const o = px(t[4] + u[0] * r + v[0] * q * h, t[5] + u[1] * r + v[1] * q * h); if (!o || o[0] + o[1] + o[2] > 600) { all = false; break; } } if (all) return true; } return false; };
+      const own = ((((await pg.getTextContent()).items.find(i => i.fontName) || {}).fontName || '').match(/^g_d\d+/) || [''])[0];   // font names carry the number of the opened document
+      // one piece of text can run over a cell border ("… rated P"): cut it at the border
+      const split = l => { for (let k = 0; k < l.it.length; k++) { const i = l.it[k], t = i.m, d = Math.hypot(t[0], t[1]) || 1, u = [t[0] / d, t[1] / d], h = Math.hypot(t[2], t[3]) || d, v = [t[2] / h, t[3] / h], dark = (r, q0, q1, all) => { for (let q = q0; q <= q1; q += 0.1) { const o = px(t[4] + u[0] * r + v[0] * q * h, t[5] + u[1] * r + v[1] * q * h), D = !!o && o[0] + o[1] + o[2] <= 600; if (D !== all) return !all; } return all; };
+        if (i.s.indexOf(' ') < 0) continue; let W = -1; for (let r = 2; r < i.w - 2; r += 0.25) if (dark(r, -0.25, 0.97, true)) { W = r; break; } if (W < 0) continue;
+        let e = W - 0.75, b = W + 1; while (e > 0 && !dark(e, -0.15, 0.8, false)) e -= 0.25; while (b < i.w && dark(b, -0.25, 0.97, true)) b += 0.25; b += 0.5; while (b < i.w && !dark(b, -0.15, 0.8, false)) b += 0.25;
+        let c = -1, best = 1e9; for (let n = i.s.indexOf(' '); n >= 0; n = i.s.indexOf(' ', n + 1)) { const g = Math.abs(n / i.s.length * i.w - W); if (g < best) { best = g; c = n; } }
+        const R = { ...i, s: i.s.slice(c + 1), at: i.at + c + 1, to: i.to, w: i.w - b, m: [t[0], t[1], t[2], t[3], t[4] + u[0] * (b - 0.06 * h), t[5] + u[1] * (b - 0.06 * h)] }; i.s = i.s.slice(0, c); i.to = i.at + c; i.w = e + 0.3; l.it.splice(k + 1, 0, R); } };
+      new Set(J[p].map(y => y.l)).forEach(split);
+      const S = []; J[p].forEach(({ l, x }) => {
+        const I = l.it, brk = k => l.text.slice(I[k].to, I[k + 1].at).indexOf('|') >= 0 || wall(I[k], I[k + 1]); let a = I.findIndex(i => i.to > x.at), b = a; if (a < 0) { fail.push({ no: x.no, why: 'the text was not found in the PDF' }); return; }
+        while (b + 1 < I.length && (I[b + 1].at < x.to || !brk(b))) b++;   // to the end of the cell: the words behind move along
+        let s = S.find(y => y.l === l && y.a <= b && y.b >= a); if (!s) S.push(s = { l, a, b, e: [] }); s.a = Math.min(s.a, a); s.b = Math.max(s.b, b);
+        if (s.e.some(y => y.at < x.to && y.to > x.at)) { fail.push({ no: x.no, why: 'another point changes the same text' }); return; } s.e.push(x);
+      });
+      J[p] = S; S.forEach(s => { const f = s.l.it[s.a].at; s.old = s.l.text.slice(f, s.l.it[s.b].to); s.text = s.old; s.e.sort((x, y) => y.at - x.at).forEach(x => { s.text = s.text.slice(0, x.at - f) + x.text + s.text.slice(x.to - f); }); });
+      J[p].forEach(s => {
+        const f = s.l.it[s.a], z = s.l.it[s.b], t = f.m; s.size = Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]); const d = Math.hypot(t[0], t[1]) || 1; s.u = [t[0] / d, t[1] / d]; s.v = [t[2] / s.size, t[3] / s.size]; s.x = t[4]; s.y = t[5]; s.w = Math.abs((z.m[4] - t[4]) * s.u[0] + (z.m[5] - t[5]) * s.u[1]) + z.w;
+        const at = (r, q) => px(s.x + s.u[0] * r + s.v[0] * q, s.y + s.u[1] * r + s.v[1] * q), edge = (from, step) => { for (let r = from, k = 0; k < 3200; k++, r += step) { let all = true; for (let q = -0.25; q <= 0.96; q += 0.15) { const o = at(r, q * s.size); if (!o) return r; if (o[0] + o[1] + o[2] > 600) { all = false; break; } } if (all) return r; } return from + step * 3200; };
+        const nx = s.l.it[s.b + 1], R = Math.min(edge(s.w + 0.5, 0.25) - 2, nx ? Math.abs((nx.m[4] - s.x) * s.u[0] + (nx.m[5] - s.y) * s.u[1]) - 3 : 1e9), Lf = edge(-0.5, -0.25) + 2; s.room = Math.max(s.w, R); s.left = Lf; s.mid = R < 1e8 && Math.abs(-Lf - (R - s.w)) < 3 && -Lf > 6;
+        const cnt = {}; for (let r = 0; r <= s.w; r += 1.5) [1.02, -0.3].forEach(q => { const o = at(r, q * s.size); if (o) { const k = o.join(); cnt[k] = (cnt[k] || 0) + 1; } }); s.bg = (Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0] || '255,255,255').split(',').map(Number);
+        let nm = ''; try { const fo = pg.commonObjs.get(f.f.replace(/^g_d\d+/, own)); nm = (fo.name || '') + (fo.bold || fo.black ? ' Bold' : '') + (fo.isSerifFont && !/arial|helvet|calibri|sans|verdana|tahoma/i.test(fo.name || '') ? ' Serif' : ''); } catch (e) { } s.font = (/times|serif(?!.*sans)|roman|georgia|cambria|garamond/i.test(nm) && !/sans/i.test(nm) ? 'serif' : 'sans') + (/bold|black|heavy/i.test(nm) ? '-b' : '');
+      });
+      pg.cleanup();
+    }
+    await pdf.destroy();
+    const count = s => { const o = {}; for (const ch of squash(s).normalize('NFKC')) o[ch] = (o[ch] || 0) + 1; return o; }, same = (a, b) => { const k = new Set(Object.keys(a).concat(Object.keys(b))); for (const c of k) if ((a[c] || 0) !== (b[c] || 0)) return false; return true; };
+    const cover = new Set();
+    for (let round = 0; ; round++) {
+      const { P, doc } = await T.load(bytes), pages = doc.getPages(), F = {}, spots = [], done = [], bad = []; let hidden = 0; doc.registerFontkit(kitLib);
+      for (const p in J) for (const s of J[p]) if (!F[s.font]) F[s.font] = await doc.embedFont(await ttf(s.font), { subset: false });
+      for (const p in J) {
+        const page = pages[p - 1], S = []; let src = '', ops = [];
+        for (const s of J[p]) {   // fits? else smaller, else two lines
+          const fo = F[s.font], can = new Set(fo.getCharacterSet()); if (Array.from(s.text).some(ch => !can.has(ch.codePointAt(0)))) { s.e.forEach(x => bad.push({ no: x.no, why: 'a character of the new text cannot be written in the PDF' })); continue; }
+          const w1 = fo.widthOfTextAtSize(s.text, 1), full = s.mid ? s.room - s.left : s.room; s.fit = [{ t: s.text, z: Math.min(s.size, full / w1) }];
+          if (s.fit[0].z < s.size * 0.68) { const W = s.text.split(' '); let b = null; for (let k = 1; k < W.length; k++) { const A = W.slice(0, k).join(' '), B = W.slice(k).join(' '), w = Math.max(fo.widthOfTextAtSize(A, 1), fo.widthOfTextAtSize(B, 1)); if (!b || w < b.w) b = { w, A, B }; } const z = b ? Math.min(s.size * 0.58, full / b.w) : 0; if (z < s.size * 0.42 || z < 3.6) { s.e.forEach(x => bad.push({ no: x.no, why: 'the new text is too long for its place – write it shorter' })); continue; } s.fit = [{ t: b.A, z, up: 0.62 * s.size - 0.1 * z }, { t: b.B, z, up: -0.12 * s.size }]; }
+          S.push(s);
+        }
+        if (!S.length) continue; let cov = cover.has(p);
+        if (!cov) try { src = content(P, doc, page); ops = shows(src); } catch (e) { cov = true; }
+        if (!cov) {
+          const cut = []; S.forEach(s => { s.col = null; let got = false; for (let k = s.a; k <= s.b; k++) { const i = s.l.it[k], u = s.u; let hit = false; ops.forEach((o, n) => { const dx = o.x - i.m[4], dy = o.y - i.m[5], r = dx * u[0] + dy * u[1], q = Math.abs(-dx * u[1] + dy * u[0]); const inside = q < 1.2 && r > -Math.max(1, s.size * 0.35) && r < i.w - 0.3; if (inside && !o.cont) { hit = true; if (!s.col) s.col = o.col; cut.push(o); for (let m = n + 1; m < ops.length && ops[m].cont; m++) cut.push(ops[m]); } }); got = got || hit; } if (!got) cov = true; });
+          if (!cov) { const U = Array.from(new Set(cut)).sort((x, y) => y.a - x.a); U.forEach(o => { src = src.slice(0, o.a) + (o.op === 'TJ' ? '[] TJ' : o.op === 'Tj' ? '() Tj' : 'T*') + src.slice(o.b); }); const u8 = new Uint8Array(src.length); for (let k = 0; k < src.length; k++) u8[k] = src.charCodeAt(k); page.node.set(P.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(u8))); }
+        }
+        if (cov) cover.add(p);
+        S.forEach(s => {
+          const ang = P.radians(Math.atan2(s.u[1], s.u[0])), pos = (r, q) => ({ x: s.x + s.u[0] * r + s.v[0] * q, y: s.y + s.u[1] * r + s.v[1] * q }), C = s.col, col = !C ? P.rgb(0, 0, 0) : C[0] === 'g' ? P.grayscale(Math.min(1, Math.max(0, C[1]))) : C[0] === 'rg' ? P.rgb(...C.slice(1).map(v => Math.min(1, Math.max(0, v)))) : P.cmyk(...C.slice(1).map(v => Math.min(1, Math.max(0, v))));
+          if (cov) { page.drawRectangle({ ...pos(-0.3, -0.22 * s.size), width: s.w + 0.6, height: s.size * 1.16, rotate: ang, color: P.rgb(...s.bg.map(v => v / 255)) }); hidden++; }
+          let r0 = 1e9, r1 = -1e9; s.fit.forEach(f => { const w = F[s.font].widthOfTextAtSize(f.t, f.z), r = s.mid ? (s.left + s.room - w) / 2 : 0; r0 = Math.min(r0, r); r1 = Math.max(r1, r + w); page.drawText(f.t, { ...pos(r, f.up || 0), size: f.z, font: F[s.font], color: col, rotate: ang }); });
+          const A = pos(r0 - 1, -0.25 * s.size), B = pos(r1 + 1, s.size), sz = page.getSize(), turned = Math.abs(s.u[1]) > 0.1 || page.getRotation().angle % 360; s.e.forEach(x => { done.push(x.no); if (!turned) spots.push({ no: x.no, p: +p, x: A.x / sz.width, y: 1 - B.y / sz.height, w: (B.x - A.x) / sz.width, h: (B.y - A.y) / sz.height }); });
+        });
+        J[p].drawn = S;
+      }
+      const res = await doc.save(); if (round > 0) return { bytes: res, done, fail: fail.concat(bad), hidden, spots };
+      const chk = await T.lines(res), before = cover.size;   // read the result again: nothing else may have changed, the old text must be gone
+      for (const p in J) { if (cover.has(p) || !J[p].drawn) continue; const o = count(L.filter(l => l.pg === +p).map(l => l.text).join('')); J[p].drawn.forEach(s => { const a = count(s.old), b = count(s.text); Object.keys(a).forEach(k => { o[k] = (o[k] || 0) - a[k]; }); Object.keys(b).forEach(k => { o[k] = (o[k] || 0) + b[k]; }); }); if (!same(o, count(chk.L.filter(l => l.pg === +p).map(l => l.text).join('')))) cover.add(p); }
+      if (cover.size === before) return { bytes: res, done, fail: fail.concat(bad), hidden, spots };
     }
   };
 })();

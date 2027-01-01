@@ -7985,6 +7985,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 .ig-pane .b{flex:1;overflow:auto;background:#dfe5ec;padding:12px 12px 2px}.ig-pane .b pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;margin:0 0 10px;padding:12px;font:13px/1.5 inherit}.ig-pane .b img{max-width:100%}
 #igPanes .tk{display:flex;justify-content:center;align-items:flex-start;cursor:pointer;margin:0}#igPanes .tk input{width:17px;height:17px;margin:0;cursor:pointer;flex:none}#igPanes .tk:has(input:disabled){cursor:default}
 #igPanes .pale{background:#fff;opacity:.68;pointer-events:none}#igMiss{background:#fff;margin:0 0 8px;padding:6px 8px;font-size:12px}#igSkN{font-weight:400;color:#5f6670}
+#igEdB{border:2px solid #0f6cbd;border-radius:12px;padding:12px 14px;margin:8px 0;max-height:72vh;overflow:auto;background:var(--card,#fff)}#igCmp:fullscreen #igEdB{max-height:60vh;flex:none}
+#igEdB .e{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.25fr);gap:4px 12px;padding:9px 0;border-top:1px solid #d9e1ea;align-items:start}#igEdB textarea{width:100%;box-sizing:border-box;min-height:42px;height:42px;margin:0;resize:vertical}#igEdB del{color:#b3261e;overflow-wrap:anywhere}#igEdB .own{color:#8a4b00}#igEdB .ok{color:#1a7f4b}
+#igPanes .spot{background:#16a34a;opacity:.2;pointer-events:none}#igPanes .nospot .spot{display:none}#igPanes .fail{background:#fff4e5;padding:8px 10px;margin:0 0 8px;font-size:13px}
+@media(max-width:700px){#igEdB .e{grid-template-columns:minmax(0,1fr)}}
 #igNos button.off{opacity:.4;text-decoration:line-through}
 #igNos button.on{background:#c00000;border-color:#c00000;color:#fff}#igNos{max-height:84px;overflow:auto}
 </style>
@@ -8012,7 +8016,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     + '<div class="ig-row"><button type="button" id="igRun">🧑‍💻 Check with Claude session</button><span class="status" id="igSt"></span></div>'
     + '<pre class="ig-small" id="igLog" style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:0" hidden></pre></div>'
     + '<div class="ig-card"><h3>3. My instruction checks</h3><div id="igJobs" class="ig-small">–</div></div>'
-    + '<div class="ig-card" id="igCmp"><h3>4. Compare</h3><div id="igCmpB" class="ig-small">Press 👁 View at a ready check: the list of problems and the marked report open here side by side, with your questions below.</div><div class="ig-row" id="igNos"></div><div id="igPanes"></div><div id="igQna"></div></div>';
+    + '<div class="ig-card" id="igCmp"><h3>4. Compare</h3><div id="igCmpB" class="ig-small">Press 👁 View at a ready check: the list of problems and the marked report open here side by side, with your questions below.</div><div class="ig-row" id="igNos"></div><div id="igEdB" hidden></div><div id="igPanes"></div><div id="igQna"></div></div>';
   document.body.appendChild(view);
   el('igStd').value = STD;
 
@@ -8177,22 +8181,22 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = ++V.n, body = el('igCmpB'); Object.keys(V.pane).forEach(shut); V.data = {}; V.info = null; el('igNos').innerHTML = ''; el('igCmp').classList.add('open'); body.textContent = 'Opening…';
     if (scroll) el('igCmp').scrollIntoView({ behavior: 'smooth', block: 'start' });
     let I; try { I = await srv('apiIgView', ref); } catch (e) { if (n === V.n) body.innerHTML = '<span class="status warn">' + esc(errTxt(e)) + '</span>'; return; } if (n !== V.n) return;
-    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
+    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.ed = {}; el('igEdB').hidden = true; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
     if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => { await flush(); return I.kind === 'pdf' ? b64Of(new Blob([(await fileOf('marked')).bytes])) : ''; });
-    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
+    const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['edited', '✅ Edited report', I.edit || (I.mine && I.fixes.length)], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
     body.innerHTML = '<div class="ig-row"><b>' + esc(I.name) + '</b><span style="flex:1"></span><button type="button" class="secondary ig-btn" id="igFull">⛶ Full screen</button></div><div class="ig-row">Show: ' + T.map(x => '<label><input type="checkbox" data-pv="' + x[0] + '"' + (V.on[x[0]] ? ' checked' : '') + '> ' + esc(x[1]) + '</label>').join(' ') + '</div>'
       + (I.docs.length ? '' : '<div>No additional documents were added to this check.</div>') + (I.marked ? '' : '<div>The marked report is not there as a PDF – download the Word file.</div>');
-    body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; panes(); });
+    body.querySelectorAll('[data-pv]').forEach(c => c.onchange = () => { V.on[c.dataset.pv] = c.checked; if (c.dataset.pv === 'edited' && c.checked && !I.edit) { c.checked = V.on.edited = false; editList(); return; } panes(); });
     el('igFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('igCmp').requestFullscreen && el('igCmp').requestFullscreen().catch(() => { });
     const F = I.marked ? I.fixes.filter(f => f.page) : []; el('igNos').innerHTML = F.length ? '<span class="ig-small">Go to problem:</span>' + F.map(f => '<button type="button" class="secondary ig-btn" data-go="' + f.page + '" data-no="' + f.no + '"' + (V.skip.has(f.no) ? ' data-off' : '') + ' title="Page ' + f.page + (f.should ? ' – ' + esc(f.should.slice(0, 160)) : '') + '">#' + f.no + '</button>').join('') : '';
-    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const L = V.pane.issues; if (L) L.ready.then(v => { const r = v && v.at && v.at(+b.dataset.no); if (r) v.go(r.p, r.y0); }); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); });
+    el('igNos').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { el('igNos').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const L = V.pane.issues; if (L) L.ready.then(v => { const r = v && v.at && v.at(+b.dataset.no); if (r) v.go(r.p, r.y0); }); if (!V.on.marked) { V.on.marked = true; body.querySelector('[data-pv="marked"]').checked = true; panes(); } const p = V.pane.marked, v = p && await p.ready; if (v && v.go) v.go(+b.dataset.go); const e = V.pane.edited, w = e && await e.ready; if (w && w.go) { const q = w.spot && w.spot[+b.dataset.no]; w.go(q ? q.p : +b.dataset.go, q ? q.y : 0); } });
     fullTx(); offs(); panes();
   }
   const fullTx = () => { const b = el('igFull'); if (b) b.textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen'; };
   document.addEventListener('fullscreenchange', fullTx);
   function get(k) {   // file of a view, read once
     if (V.data[k]) return V.data[k]; const I = V.info;
-    const p = (k === 'marked' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.mark(o.bytes, I.fixes.filter(f => !V.skip.has(f.no)))).then(m => ({ bytes: m.bytes, type: 'application/pdf' })) : srv('apiIgViewFile', I.ref, k === 'pdf' ? 'issues' : k === 'issues' ? 'issuesall' : k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
+    const p = (k === 'edited' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.edit(o.bytes, I.edit.edits.map(x => { const f = I.fixes.find(y => y.no === x.no); return { no: x.no, ref: f.ref, find: f.find, text: x.text }; }))).then(r => ({ ...r, type: 'application/pdf' })) : k === 'marked' && I.kind === 'pdf' ? get('orig').then(o => PDFREP.mark(o.bytes, I.fixes.filter(f => !V.skip.has(f.no)))).then(m => ({ bytes: m.bytes, type: 'application/pdf' })) : srv('apiIgViewFile', I.ref, k === 'pdf' ? 'issues' : k === 'issues' ? 'issuesall' : k).then(r => r.text !== undefined ? r : { bytes: u8Of(r.b64), type: r.type }));
     V.data[k] = p; p.catch(() => { if (V.data[k] === p) delete V.data[k]; }); return p;
   }
   // ---- v3.15.0: points the member does not need are left out of the downloaded files (saved with the check, apiIgSkip)
@@ -8203,7 +8207,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   function offs() { document.querySelectorAll('#igNos [data-no]').forEach(b => b.classList.toggle('off', V.skip.has(+b.dataset.no))); document.querySelectorAll('#igPanes [data-tk]').forEach(c => { c.checked = !V.skip.has(+c.dataset.tk); }); document.querySelectorAll('#igPanes [data-pl]').forEach(d => { d.hidden = !V.skip.has(+d.dataset.pl); }); note(); }
   function note(err) { const s = el('igSkN'), u = el('igUpd'); if (u) u.hidden = !V.stale; if (!s) return; const a = V.info.fixes.length; s.textContent = err ? ' · ' + err : V.skip.size || V.dirty ? ' · ' + (a - V.skip.size) + ' of ' + a + ' points ticked' + (V.dirty ? ', saving…' : ', saved') : ''; s.style.color = err ? '#c00000' : ''; }
-  function chosen() { V.dirty = (V.dirty || 0) + 1; V.stale = true; delete V.data.marked; delete V.data.pdf; offs(); clearTimeout(V.t); V.t = setTimeout(() => flush().catch(() => { }), 900); }
+  function chosen() { V.dirty = (V.dirty || 0) + 1; V.stale = true; delete V.data.marked; delete V.data.pdf; offs(); if (!el('igEdB').hidden) editList(); clearTimeout(V.t); V.t = setTimeout(() => flush().catch(() => { }), 900); }
   async function redraw() { const n = V.n, u = el('igUpd'); u.disabled = true; try { await flush(); if (n !== V.n) return; const o = V.pane.marked, at = o ? o.d.querySelector('.b').scrollTop : 0; V.stale = false; shut('marked'); panes(); const p = V.pane.marked, v = p && await p.ready; if (v && at) p.d.querySelector('.b').scrollTop = at; } catch (e) { u.disabled = false; } }
   async function ticks(b, v) {   // v3.15.1: a small tick in the margin of the Problems PDF before every row
     const I = V.info, nos = I.fixes.map(f => f.no), n = V.n, R = await v.rows(nos); if (n !== V.n) return;
@@ -8212,26 +8216,55 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const miss = nos.filter(x => !R.some(r => r.no === x && r.parts.length)); if (miss.length) { const m = document.createElement('div'); m.id = 'igMiss'; m.textContent = 'Points without a tick in the PDF: '; miss.forEach(x => { const l = box(x); l.style.display = 'inline-flex'; l.append(' #' + x); l.style.marginRight = '10px'; m.appendChild(l); }); b.insertBefore(m, b.firstChild); }
     v.at = no => { const r = R.find(y => y.no === no); return r && r.parts[0]; }; offs();
   }
+  // ---- v3.16.0: edited copy of the report (apiIgEditSave; Word on the server, PDF in the browser with PdfEdit.html)
+  const DESC = /^(should|must|make|write|check|confirm|attach|add|remove|delete|fail against|as per|according|correct|change|mention|either|limit as)\b|\b(hona chahiye|karein|likhein|hoga)\b/i;
+  function own(f) { const t = String(f.find).trim(); return f.kind === 'reading' || f.kind === 'verdict' || /^(p|f|n\/?a|pass|fail|--?)$/i.test(t) || /^[\d.,\s±<>≤≥~%°/-]+\s*(v|a|ma|w|kv|hz|mm|cm|kg|g|n|j|c|°c|k|s|min|h|ω|ohm|mω|%|va|vdc|vac|v d\.c\.)?$/i.test(t) || /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/.test(t); }   // readings, verdicts and dates: the member writes the value
+  function suggest(f) { const r = String(f.rep || '').trim(), n = String(f.find).length; return !r || r === String(f.find).trim() || own(f) || DESC.test(r) || r.length > Math.max(40, n * 3) ? '' : r; }
+  const textOf = f => { if (V.ed[f.no] !== undefined) return V.ed[f.no]; const x = V.info.edit && V.info.edit.edits.find(y => y.no === f.no); return x ? x.text : suggest(f); };
+  const changes = () => V.info.fixes.filter(f => !V.skip.has(f.no) && f.find).map(f => ({ no: f.no, text: String(textOf(f)).replace(/\s+/g, ' ').trim() })).filter(x => x.text && x.text !== V.info.fixes.find(f => f.no === x.no).find);
+  function editList() {
+    const I = V.info, b = el('igEdB'), F = I.fixes.filter(f => !V.skip.has(f.no) && f.find), T = I.kind === 'pdf' ? 'PDF' : 'Word file'; if (!I.mine) return; b.hidden = false;
+    b.innerHTML = '<h3 style="margin:0">✏️ What changes in the report</h3><p class="ig-small" style="margin:4px 0 8px">The ' + F.length + ' ticked points. Check the new text and correct it if needed. An empty box = the report stays as it is at this place. Readings, verdicts and dates are never filled in for you: write only values that were really measured.' + (I.kind === 'pdf' ? ' In a PDF a longer text is written smaller so that it fits its cell.' : '') + '</p>'
+      + F.map(f => '<div class="e"><div><b>#' + f.no + '</b>' + (f.page ? '<br><button type="button" class="secondary ig-btn" data-eg="' + f.no + '">p. ' + f.page + '</button>' : '') + '</div><div><b>' + esc(f.where) + '</b><br><del>' + esc(f.find) + '</del></div><div><textarea data-ed="' + f.no + '" maxlength="800" aria-label="New text of point ' + f.no + '" placeholder="Write the right text">' + esc(textOf(f)) + '</textarea><span class="ig-small ' + (own(f) ? 'own' : '') + '">' + (own(f) ? 'Reading, verdict or date – write the right value yourself. ' : '') + (f.should && f.should !== textOf(f) ? 'Should be: ' + esc(f.should) : '') + '</span></div></div>').join('')
+      + '<div class="ig-row" style="position:sticky;bottom:-12px;background:inherit;padding:10px 0;margin:0;border-top:1px solid #d9e1ea"><button type="button" id="igEdGo"></button><button type="button" class="secondary" id="igEdX">Close</button><span id="igEdS" role="status"></span></div>';
+    const cnt = () => { const n = changes().length; el('igEdGo').textContent = 'Make the edited ' + T + ' (' + n + ' change' + (n === 1 ? '' : 's') + ')'; el('igEdGo').disabled = !n; }; cnt();
+    b.querySelectorAll('[data-ed]').forEach(t => t.oninput = () => { V.ed[t.dataset.ed] = t.value; cnt(); });
+    b.querySelectorAll('[data-eg]').forEach(x => x.onclick = () => { const g = document.querySelector('#igNos [data-no="' + x.dataset.eg + '"]'); if (g) g.click(); });
+    el('igEdX').onclick = () => { b.hidden = true; };
+    el('igEdGo').onclick = async () => {
+      const n = V.n, go = el('igEdGo'), s = el('igEdS'), list = changes(); go.disabled = true; s.textContent = 'Making the edited report…';
+      try { await flush(); const r = await srv('apiIgEditSave', I.ref, list); if (n !== V.n) return; I.edit = r; V.ed = {}; delete V.data.edited; shut('edited'); V.on.issues = false; V.on.marked = I.marked; V.on.edited = true; document.querySelectorAll('#igCmpB [data-pv]').forEach(c => { c.checked = !!V.on[c.dataset.pv]; }); b.hidden = true; panes(); el('igPanes').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      catch (e) { if (n === V.n) { s.textContent = errTxt(e); go.disabled = false; } }
+    };
+  }
+  function editedView(d, b, v, r) {   // green places (only on the screen) and the points that could not be changed
+    const I = V.info, fail = (r.fail || I.edit.fail || []), n = I.edit.edits.length - fail.length, S = r.spots || []; v.spot = {};
+    S.forEach(q => { const x = document.createElement('div'); x.className = 'spot'; v.put(q.p, x, q); v.spot[q.no] = q; });
+    d.querySelector('.t b').insertAdjacentHTML('beforeend', '<span style="font-weight:400;color:#5f6670"> · ' + n + ' change' + (n === 1 ? '' : 's') + '</span>');
+    const c = d.querySelector('[data-col]'); if (c) { c.hidden = !S.length; c.onclick = () => { c.textContent = b.classList.toggle('nospot') ? 'Show changes' : 'Hide colour'; }; }
+    if (fail.length || r.hidden) { const m = document.createElement('div'); m.className = 'fail'; m.textContent = (fail.length ? 'Not changed – please correct by hand: ' + fail.map(x => '#' + x.no + ' (' + x.why + ')').join(', ') + '. ' : '') + (r.hidden ? 'At ' + r.hidden + ' place(s) the old text is only covered in this PDF: you do not see it, but a search or copy can still find it. Use the Word file if that matters.' : ''); b.insertBefore(m, b.firstChild); }
+  }
   async function fileOf(k) {   // file for a download: always with the current choice
-    const I = V.info; await flush(); const r = await get(k); return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + (k === 'pdf' ? ' - problems.pdf' : ' - marked.pdf') };
+    const I = V.info; await flush(); const r = await get(k); if (k === 'edited' || k === 'editedw') return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + ' - edited.' + (k === 'editedw' ? 'docx' : 'pdf') }; return { bytes: r.bytes, type: r.type, name: String(I.name).replace(/\.(docx|pdf)$/i, '') + (k === 'pdf' ? ' - problems.pdf' : ' - marked.pdf') };
   }
   function give(r) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
   function shut(k) { const p = V.pane[k]; if (!p) return; delete V.pane[k]; p.d.remove(); p.ready.then(v => v && v.close && v.close()); }
   function panes() {
-    const I = V.info, K = ['issues', 'marked'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
+    const I = V.info, K = ['issues', 'marked', 'edited'].concat(I.docs.map(d => 'doc:' + d.i)).filter(k => V.on[k]); el('igQna').hidden = !V.on.qna;
     Object.keys(V.pane).forEach(k => { if (K.indexOf(k) < 0) shut(k); });
     K.forEach(k => {
       if (V.pane[k]) { el('igPanes').appendChild(V.pane[k].d); return; }
-      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
-      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + (k === 'issues' ? '<span id="igSkN" role="status"></span>' : '') + '</b>' + (k === 'marked' ? '<button type="button" class="ig-btn" id="igUpd" hidden>↻ Update marks</button>' : '') + (k === 'issues' || k === 'marked' ? '<button type="button" class="ig-btn" data-dl="' + (k === 'issues' ? 'pdf' : k) + '">⬇ PDF</button>' : '') + '<button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
+      const doc = I.docs.find(d => 'doc:' + d.i === k), t = k === 'issues' ? '📄 Problems PDF' : k === 'marked' ? '📕 Marked report' : k === 'edited' ? '✅ Edited report' : '📎 ' + doc.kind + ': ' + doc.name, d = document.createElement('div'); d.className = 'ig-pane';
+      d.innerHTML = '<div class="t"><b title="' + esc(t) + '">' + esc(t) + (k === 'issues' ? '<span id="igSkN" role="status"></span>' : '') + '</b>' + (k === 'marked' ? '<button type="button" class="ig-btn" id="igUpd" hidden>↻ Update marks</button>' + (I.mine && I.fixes.length ? '<button type="button" class="ig-btn" id="igEdit">✏️ Edit report accordingly</button>' : '') : '') + (k === 'edited' ? '<button type="button" class="secondary ig-btn" data-col hidden>Hide colour</button>' + (I.kind === 'pdf' ? '' : '<button type="button" class="ig-btn" data-dl="editedw">⬇ Word</button>') : '') + (k === 'issues' || k === 'marked' || k === 'edited' ? '<button type="button" class="ig-btn" data-dl="' + (k === 'issues' ? 'pdf' : k) + '">⬇ PDF</button>' : '') + '<button type="button" class="secondary ig-btn" data-z="0.8" aria-label="Smaller">−</button><button type="button" class="secondary ig-btn" data-z="1.25" aria-label="Larger">+</button></div><div class="b" tabindex="0">Loading…</div>'; el('igPanes').appendChild(d);
       const p = V.pane[k] = { d }, b = d.querySelector('.b');
-      d.querySelectorAll('[data-dl]').forEach(x => x.onclick = async () => { x.disabled = true; x.textContent = 'Preparing…'; try { give(await fileOf(x.dataset.dl)); } catch (e) { say(errTxt(e), true); note('Not downloaded: ' + errTxt(e)); } x.disabled = false; x.textContent = '⬇ PDF'; });
+      d.querySelectorAll('[data-dl]').forEach(x => x.onclick = async () => { const tx = x.textContent; x.disabled = true; x.textContent = 'Preparing…'; try { give(await fileOf(x.dataset.dl)); } catch (e) { say(errTxt(e), true); note('Not downloaded: ' + errTxt(e)); } x.disabled = false; x.textContent = tx; });
+      if (k === 'marked' && el('igEdit')) el('igEdit').onclick = () => { if (!el('igEdB').hidden) { el('igEdB').hidden = true; return; } editList(); el('igEdB').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
       if (k === 'marked') { V.stale = false; el('igUpd').onclick = redraw; } note();
       p.ready = (async () => { try {
         if (V.dirty && k === 'marked') await flush(); const r = await get(k); if (V.pane[k] !== p) return null;
         if (r.text !== undefined) { b.innerHTML = '<pre></pre>'; b.firstChild.textContent = (doc && /\.pdf$/i.test(doc.name) ? 'The file is not stored – only its text:\n\n' : '') + r.text; return zoomer(b.firstChild); }
         if (/^image\//.test(r.type || '')) { b.innerHTML = '<img alt="">'; b.firstChild.src = URL.createObjectURL(new Blob([r.bytes], { type: r.type })); b.firstChild.alt = doc ? doc.name : ''; return zoomer(b.firstChild); }
-        const v = await PDFREP.view(b, r.bytes); if (k === 'issues' && I.fixes.length) await ticks(b, v).catch(e => note('Ticks could not be shown: ' + errTxt(e))); return v;
+        const v = await PDFREP.view(b, r.bytes); if (k === 'edited') editedView(d, b, v, r); if (k === 'issues' && I.fixes.length) await ticks(b, v).catch(e => note('Ticks could not be shown: ' + errTxt(e))); return v;
       } catch (e) { b.textContent = 'Could not be shown: ' + errTxt(e); return null; } })();
       d.querySelectorAll('[data-z]').forEach(x => x.onclick = async () => { const v = await p.ready; if (v) v.zoom(+x.dataset.z); });
     });
@@ -10629,7 +10662,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const pdf = await lib.getDocument({ data: bytes.slice() }).promise, L = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), R = [];
-      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = lib.Util.transform(vp.transform, i.transform); return { s: i.str.replace(/\s+/g, ' '), x: t[4], y: t[5], w: i.width || 0, m: i.transform }; });
+      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const t = lib.Util.transform(vp.transform, i.transform); return { s: i.str.replace(/\s+/g, ' '), x: t[4], y: t[5], w: i.width || 0, m: i.transform, f: i.fontName }; });
       it.sort((a, b) => a.y - b.y || a.x - b.x);
       it.forEach(i => { let l = null; for (let k = R.length - 1; k >= 0 && k >= R.length - 8; k--) if (Math.abs(R[k].y - i.y) < 2.6) { l = R[k]; break; } if (l) l.it.push(i); else R.push({ pg: p, y: i.y, it: [i] }); });
       R.forEach(l => {   // text of the line; every item remembers where it stands in it (at … to)
@@ -10642,6 +10675,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = pdf.numPages; await pdf.destroy(); return { L, n };
   }
   window.PDFREP = {
+    tools: { pdfLib, pdfJs, load, lines },   // for PdfEdit.html
     async view(box, bytes) {   // pages are drawn when they come into the box and dropped again when they are far away
       const lib = await pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise, V = { zoom: 1, dead: false }, P = [];
       box.innerHTML = ''; box.style.position = 'relative';
@@ -10699,6 +10733,266 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       return { bytes: await doc.save(), n };
     }
   };
+})();
+</script>
+
+<!-- v3.16.0 PdfEdit – PDFREP.edit(): makes the edited copy of a PDF report (Instruction check, "Edit report accordingly").
+     The old text is taken out of the page content (not only covered), the new text is written at its place in the same size and colour with an Arial / Times like font
+     (files in pdf/ of the website). Every page is read again afterwards; where the old text could not be taken out safely, it is covered instead and counted in "hidden". -->
+<script>
+(function () {
+  if (!window.PDFREP || PDFREP.edit) return;
+  const BASE = new URL('pdf/', location.href.replace(/[?#].*$/, '')).href, squash = s => String(s).replace(/[\s|]+/g, '');
+  let kit = null; const files = {};
+  async function fontkit_() { if (window.fontkit) return window.fontkit; kit = kit || new Promise((ok, bad) => { const s = document.createElement('script'); s.src = BASE + 'fontkit.js'; s.onload = ok; s.onerror = () => { kit = null; bad(new Error('The font tool could not be loaded – check the internet connection.')); }; document.head.appendChild(s); }); await kit; return window.fontkit; }
+  async function ttf(n) { if (!files[n]) { const r = await fetch(BASE + n + '.ttf'); if (!r.ok) throw new Error('A font could not be loaded.'); files[n] = new Uint8Array(await r.arrayBuffer()); } return files[n]; }
+
+  // ---- page content: where every text-showing operator starts (user space), its byte range and the fill colour
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  function shows(s) {
+    const out = [], WS = /[\s\0]/, n = s.length; let i = 0, ops = [], G = { m: [1, 0, 0, 1, 0, 0], col: null, sz: 1, tl: 0, tz: 1 }, tm = [1, 0, 0, 1, 0, 0], lm = tm, fresh = false; const st = [];
+    const num = k => { const o = ops[ops.length - k]; return o && o.t === 'n' ? o.v : 0; }, move = (x, y) => { lm = mul([1, 0, 0, 1, x, y], lm); tm = lm; fresh = true; };
+    const str = () => { let d = 0, a = i; do { const c = s[i]; if (c === '\\') i++; else if (c === '(') d++; else if (c === ')') d--; i++; } while (d && i < n); return s.slice(a, i); };
+    while (i < n) {
+      const c = s[i], a = i;
+      if (WS.test(c)) { i++; continue; }
+      if (c === '%') { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+      if (c === '(') { str(); ops.push({ t: 's', a }); continue; }
+      if (c === '<' && s[i + 1] !== '<') { i = s.indexOf('>', i) + 1 || n; ops.push({ t: 's', a }); continue; }
+      if (c === '<' || c === '>') { i += 2; continue; }
+      if (c === '[') { let first = null; i++; while (i < n && s[i] !== ']') { if (s[i] === '(') { str(); if (first === null) first = 0; } else if (s[i] === '<') { i = s.indexOf('>', i) + 1 || n; if (first === null) first = 0; } else { const m = /^[-+.\d]+/.exec(s.slice(i, i + 24)); if (m) { if (first === null || first < 0 || first > 0) first = (first || 0) + parseFloat(m[0]); i += m[0].length; } else i++; } } i++; ops.push({ t: 'a', a, lead: first || 0 }); continue; }
+      if (c === '/') { i++; while (i < n && !/[\s\0()<>\[\]{}\/%]/.test(s[i])) i++; ops.push({ t: 'm', a }); continue; }
+      const m = /^[-+.\d][\d.\-]*/.exec(s.slice(i, i + 40)); if (m) { i += m[0].length; ops.push({ t: 'n', a, v: parseFloat(m[0]) || 0 }); continue; }
+      let j = i; while (j < n && !/[\s\0()<>\[\]{}\/%]/.test(s[j])) j++; if (j === i) { i++; continue; } const op = s.slice(i, j); i = j;
+      if (op === 'BI') { const e = /\sEI(?=[\s\0])/g; e.lastIndex = s.indexOf('ID', i); i = e.exec(s) ? e.lastIndex : n; ops = []; continue; }
+      if (op === 'q') st.push({ ...G }); else if (op === 'Q') G = st.pop() || G;
+      else if (op === 'cm') G.m = mul([num(6), num(5), num(4), num(3), num(2), num(1)], G.m);
+      else if (op === 'BT') { tm = lm = [1, 0, 0, 1, 0, 0]; fresh = true; }
+      else if (op === 'Tm') { tm = lm = [num(6), num(5), num(4), num(3), num(2), num(1)]; fresh = true; }
+      else if (op === 'Td') move(num(2), num(1)); else if (op === 'TD') { G.tl = -num(1); move(num(2), num(1)); } else if (op === 'T*') move(0, -G.tl);
+      else if (op === 'TL') G.tl = num(1); else if (op === 'Tf') G.sz = num(1); else if (op === 'Tz') G.tz = num(1) / 100;
+      else if (op === 'g') G.col = ['g', num(1)]; else if (op === 'rg') G.col = ['rg', num(3), num(2), num(1)]; else if (op === 'k') G.col = ['k', num(4), num(3), num(2), num(1)]; else if (op === 'cs') G.col = null;
+      else if ((op === 'sc' || op === 'scn') && ops.every(o => o.t === 'n')) G.col = ops.length === 1 ? ['g', num(1)] : ops.length === 3 ? ['rg', num(3), num(2), num(1)] : ops.length === 4 ? ['k', num(4), num(3), num(2), num(1)] : null;
+      else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
+        if (op === "'" || op === '"') move(0, -G.tl); const o = ops[ops.length - 1];
+        if (o) { const M = mul([1, 0, 0, 1, -(o.lead || 0) / 1000 * G.sz * G.tz, 0], mul(tm, G.m)); out.push({ a: o.a, b: i, op, x: M[4], y: M[5], cont: !fresh, col: G.col }); } fresh = false;
+      }
+      ops = [];
+    }
+    return out;
+  }
+  function content(P, doc, page) {
+    const N = page.node, C = N.Contents(); if (!C) return ''; const L = C instanceof P.PDFArray ? Array.from({ length: C.size() }, (_, k) => C.lookup(k)) : [C]; let out = '';
+    L.forEach(x => { const u = x instanceof P.PDFRawStream ? P.decodePDFRawStream(x).decode() : x.getContents(); for (let k = 0; k < u.length; k += 0x8000) out += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); out += '\n'; }); return out;
+  }
+  // where a text stands in a line: a whole cell first, then a whole word, then anywhere
+  function locate(t, find) {
+    const q = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), last = re => { let m, r = -1; while ((m = re.exec(t))) { r = m.index + m[1].length; re.lastIndex = r + 1; if (find.length > 3) break; } return r; };   // a short text (verdict) is the last one of its line
+    let at = last(new RegExp('(^|\\| )(' + q + ')(?= \\||$)', 'g')); if (at < 0) at = last(new RegExp('(^|[^A-Za-z0-9])(' + q + ')(?![A-Za-z0-9])', 'g')); return at < 0 && find.length > 2 ? t.indexOf(find) : at;
+  }
+
+  PDFREP.edit = async function (bytes, edits) {   // edits: [{ no, ref, find, text }] → { bytes, done: [no], fail: [{ no, why }], hidden, spots: [{ no, p, x, y, w, h }] }
+    const T = PDFREP.tools, { L } = await T.lines(bytes), kitLib = await fontkit_(), fail = [], J = {};
+    edits.forEach(e => {
+      const find = String(e.find || ''), text = String(e.text || '').replace(/\s+/g, ' ').trim(), m = /^L(\d+)$/.exec(e.ref || ''); let l = m && L[+m[1]], at = l && find ? locate(l.text, find) : -1;
+      if (at < 0 && find) { const h = L.filter(x => locate(x.text, find) >= 0); if (h.length === 1) { l = h[0]; at = locate(l.text, find); } }
+      if (at < 0) { fail.push({ no: e.no, why: 'the text was not found in the PDF' }); return; }
+      (J[l.pg] = J[l.pg] || []).push({ l, x: { no: e.no, at, to: at + find.length, text } });
+    });
+    const lib = await T.pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise;
+    for (const p in J) {   // look of the text and free room in the cell, from the drawn page
+      const pg = await pdf.getPage(+p), K = 2, vp = pg.getViewport({ scale: K }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height); const g = c.getContext('2d', { willReadFrequently: true }); await pg.render({ canvasContext: g, viewport: vp }).promise;
+      const D = g.getImageData(0, 0, c.width, c.height).data, px = (x, y) => { const v = vp.convertToViewportPoint(x, y), X = Math.round(v[0]), Y = Math.round(v[1]); if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) return null; const k = (Y * c.width + X) * 4; return [D[k], D[k + 1], D[k + 2]]; };
+      const wall = (i, j) => {   // is there a cell border between two words of a line?
+        const t = i.m, d = Math.hypot(t[0], t[1]) || 1, u = [t[0] / d, t[1] / d], h = Math.hypot(t[2], t[3]) || d, v = [t[2] / h, t[3] / h], to = (j.m[4] - t[4]) * u[0] + (j.m[5] - t[5]) * u[1];
+        for (let r = i.w - 0.5; r <= to + 0.5; r += 0.25) { let all = true; for (let q = -0.25; q <= 0.96; q += 0.15) { const o = px(t[4] + u[0] * r + v[0] * q * h, t[5] + u[1] * r + v[1] * q * h); if (!o || o[0] + o[1] + o[2] > 600) { all = false; break; } } if (all) return true; } return false; };
+      const own = ((((await pg.getTextContent()).items.find(i => i.fontName) || {}).fontName || '').match(/^g_d\d+/) || [''])[0];   // font names carry the number of the opened document
+      // one piece of text can run over a cell border ("… rated P"): cut it at the border
+      const split = l => { for (let k = 0; k < l.it.length; k++) { const i = l.it[k], t = i.m, d = Math.hypot(t[0], t[1]) || 1, u = [t[0] / d, t[1] / d], h = Math.hypot(t[2], t[3]) || d, v = [t[2] / h, t[3] / h], dark = (r, q0, q1, all) => { for (let q = q0; q <= q1; q += 0.1) { const o = px(t[4] + u[0] * r + v[0] * q * h, t[5] + u[1] * r + v[1] * q * h), D = !!o && o[0] + o[1] + o[2] <= 600; if (D !== all) return !all; } return all; };
+        if (i.s.indexOf(' ') < 0) continue; let W = -1; for (let r = 2; r < i.w - 2; r += 0.25) if (dark(r, -0.25, 0.97, true)) { W = r; break; } if (W < 0) continue;
+        let e = W - 0.75, b = W + 1; while (e > 0 && !dark(e, -0.15, 0.8, false)) e -= 0.25; while (b < i.w && dark(b, -0.25, 0.97, true)) b += 0.25; b += 0.5; while (b < i.w && !dark(b, -0.15, 0.8, false)) b += 0.25;
+        let c = -1, best = 1e9; for (let n = i.s.indexOf(' '); n >= 0; n = i.s.indexOf(' ', n + 1)) { const g = Math.abs(n / i.s.length * i.w - W); if (g < best) { best = g; c = n; } }
+        const R = { ...i, s: i.s.slice(c + 1), at: i.at + c + 1, to: i.to, w: i.w - b, m: [t[0], t[1], t[2], t[3], t[4] + u[0] * (b - 0.06 * h), t[5] + u[1] * (b - 0.06 * h)] }; i.s = i.s.slice(0, c); i.to = i.at + c; i.w = e + 0.3; l.it.splice(k + 1, 0, R); } };
+      new Set(J[p].map(y => y.l)).forEach(split);
+      const S = []; J[p].forEach(({ l, x }) => {
+        const I = l.it, brk = k => l.text.slice(I[k].to, I[k + 1].at).indexOf('|') >= 0 || wall(I[k], I[k + 1]); let a = I.findIndex(i => i.to > x.at), b = a; if (a < 0) { fail.push({ no: x.no, why: 'the text was not found in the PDF' }); return; }
+        while (b + 1 < I.length && (I[b + 1].at < x.to || !brk(b))) b++;   // to the end of the cell: the words behind move along
+        let s = S.find(y => y.l === l && y.a <= b && y.b >= a); if (!s) S.push(s = { l, a, b, e: [] }); s.a = Math.min(s.a, a); s.b = Math.max(s.b, b);
+        if (s.e.some(y => y.at < x.to && y.to > x.at)) { fail.push({ no: x.no, why: 'another point changes the same text' }); return; } s.e.push(x);
+      });
+      J[p] = S; S.forEach(s => { const f = s.l.it[s.a].at; s.old = s.l.text.slice(f, s.l.it[s.b].to); s.text = s.old; s.e.sort((x, y) => y.at - x.at).forEach(x => { s.text = s.text.slice(0, x.at - f) + x.text + s.text.slice(x.to - f); }); });
+      J[p].forEach(s => {
+        const f = s.l.it[s.a], z = s.l.it[s.b], t = f.m; s.size = Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]); const d = Math.hypot(t[0], t[1]) || 1; s.u = [t[0] / d, t[1] / d]; s.v = [t[2] / s.size, t[3] / s.size]; s.x = t[4]; s.y = t[5]; s.w = Math.abs((z.m[4] - t[4]) * s.u[0] + (z.m[5] - t[5]) * s.u[1]) + z.w;
+        const at = (r, q) => px(s.x + s.u[0] * r + s.v[0] * q, s.y + s.u[1] * r + s.v[1] * q), edge = (from, step) => { for (let r = from, k = 0; k < 3200; k++, r += step) { let all = true; for (let q = -0.25; q <= 0.96; q += 0.15) { const o = at(r, q * s.size); if (!o) return r; if (o[0] + o[1] + o[2] > 600) { all = false; break; } } if (all) return r; } return from + step * 3200; };
+        const nx = s.l.it[s.b + 1], R = Math.min(edge(s.w + 0.5, 0.25) - 2, nx ? Math.abs((nx.m[4] - s.x) * s.u[0] + (nx.m[5] - s.y) * s.u[1]) - 3 : 1e9), Lf = edge(-0.5, -0.25) + 2; s.room = Math.max(s.w, R); s.left = Lf; s.mid = R < 1e8 && Math.abs(-Lf - (R - s.w)) < 3 && -Lf > 6;
+        const cnt = {}; for (let r = 0; r <= s.w; r += 1.5) [1.02, -0.3].forEach(q => { const o = at(r, q * s.size); if (o) { const k = o.join(); cnt[k] = (cnt[k] || 0) + 1; } }); s.bg = (Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0] || '255,255,255').split(',').map(Number);
+        let nm = ''; try { const fo = pg.commonObjs.get(f.f.replace(/^g_d\d+/, own)); nm = (fo.name || '') + (fo.bold || fo.black ? ' Bold' : '') + (fo.isSerifFont && !/arial|helvet|calibri|sans|verdana|tahoma/i.test(fo.name || '') ? ' Serif' : ''); } catch (e) { } s.font = (/times|serif(?!.*sans)|roman|georgia|cambria|garamond/i.test(nm) && !/sans/i.test(nm) ? 'serif' : 'sans') + (/bold|black|heavy/i.test(nm) ? '-b' : '');
+      });
+      pg.cleanup();
+    }
+    await pdf.destroy();
+    const count = s => { const o = {}; for (const ch of squash(s).normalize('NFKC')) o[ch] = (o[ch] || 0) + 1; return o; }, same = (a, b) => { const k = new Set(Object.keys(a).concat(Object.keys(b))); for (const c of k) if ((a[c] || 0) !== (b[c] || 0)) return false; return true; };
+    const cover = new Set();
+    for (let round = 0; ; round++) {
+      const { P, doc } = await T.load(bytes), pages = doc.getPages(), F = {}, spots = [], done = [], bad = []; let hidden = 0; doc.registerFontkit(kitLib);
+      for (const p in J) for (const s of J[p]) if (!F[s.font]) F[s.font] = await doc.embedFont(await ttf(s.font), { subset: false });
+      for (const p in J) {
+        const page = pages[p - 1], S = []; let src = '', ops = [];
+        for (const s of J[p]) {   // fits? else smaller, else two lines
+          const fo = F[s.font], can = new Set(fo.getCharacterSet()); if (Array.from(s.text).some(ch => !can.has(ch.codePointAt(0)))) { s.e.forEach(x => bad.push({ no: x.no, why: 'a character of the new text cannot be written in the PDF' })); continue; }
+          const w1 = fo.widthOfTextAtSize(s.text, 1), full = s.mid ? s.room - s.left : s.room; s.fit = [{ t: s.text, z: Math.min(s.size, full / w1) }];
+          if (s.fit[0].z < s.size * 0.68) { const W = s.text.split(' '); let b = null; for (let k = 1; k < W.length; k++) { const A = W.slice(0, k).join(' '), B = W.slice(k).join(' '), w = Math.max(fo.widthOfTextAtSize(A, 1), fo.widthOfTextAtSize(B, 1)); if (!b || w < b.w) b = { w, A, B }; } const z = b ? Math.min(s.size * 0.58, full / b.w) : 0; if (z < s.size * 0.42 || z < 3.6) { s.e.forEach(x => bad.push({ no: x.no, why: 'the new text is too long for its place – write it shorter' })); continue; } s.fit = [{ t: b.A, z, up: 0.62 * s.size - 0.1 * z }, { t: b.B, z, up: -0.12 * s.size }]; }
+          S.push(s);
+        }
+        if (!S.length) continue; let cov = cover.has(p);
+        if (!cov) try { src = content(P, doc, page); ops = shows(src); } catch (e) { cov = true; }
+        if (!cov) {
+          const cut = []; S.forEach(s => { s.col = null; let got = false; for (let k = s.a; k <= s.b; k++) { const i = s.l.it[k], u = s.u; let hit = false; ops.forEach((o, n) => { const dx = o.x - i.m[4], dy = o.y - i.m[5], r = dx * u[0] + dy * u[1], q = Math.abs(-dx * u[1] + dy * u[0]); const inside = q < 1.2 && r > -Math.max(1, s.size * 0.35) && r < i.w - 0.3; if (inside && !o.cont) { hit = true; if (!s.col) s.col = o.col; cut.push(o); for (let m = n + 1; m < ops.length && ops[m].cont; m++) cut.push(ops[m]); } }); got = got || hit; } if (!got) cov = true; });
+          if (!cov) { const U = Array.from(new Set(cut)).sort((x, y) => y.a - x.a); U.forEach(o => { src = src.slice(0, o.a) + (o.op === 'TJ' ? '[] TJ' : o.op === 'Tj' ? '() Tj' : 'T*') + src.slice(o.b); }); const u8 = new Uint8Array(src.length); for (let k = 0; k < src.length; k++) u8[k] = src.charCodeAt(k); page.node.set(P.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(u8))); }
+        }
+        if (cov) cover.add(p);
+        S.forEach(s => {
+          const ang = P.radians(Math.atan2(s.u[1], s.u[0])), pos = (r, q) => ({ x: s.x + s.u[0] * r + s.v[0] * q, y: s.y + s.u[1] * r + s.v[1] * q }), C = s.col, col = !C ? P.rgb(0, 0, 0) : C[0] === 'g' ? P.grayscale(Math.min(1, Math.max(0, C[1]))) : C[0] === 'rg' ? P.rgb(...C.slice(1).map(v => Math.min(1, Math.max(0, v)))) : P.cmyk(...C.slice(1).map(v => Math.min(1, Math.max(0, v))));
+          if (cov) { page.drawRectangle({ ...pos(-0.3, -0.22 * s.size), width: s.w + 0.6, height: s.size * 1.16, rotate: ang, color: P.rgb(...s.bg.map(v => v / 255)) }); hidden++; }
+          let r0 = 1e9, r1 = -1e9; s.fit.forEach(f => { const w = F[s.font].widthOfTextAtSize(f.t, f.z), r = s.mid ? (s.left + s.room - w) / 2 : 0; r0 = Math.min(r0, r); r1 = Math.max(r1, r + w); page.drawText(f.t, { ...pos(r, f.up || 0), size: f.z, font: F[s.font], color: col, rotate: ang }); });
+          const A = pos(r0 - 1, -0.25 * s.size), B = pos(r1 + 1, s.size), sz = page.getSize(), turned = Math.abs(s.u[1]) > 0.1 || page.getRotation().angle % 360; s.e.forEach(x => { done.push(x.no); if (!turned) spots.push({ no: x.no, p: +p, x: A.x / sz.width, y: 1 - B.y / sz.height, w: (B.x - A.x) / sz.width, h: (B.y - A.y) / sz.height }); });
+        });
+        J[p].drawn = S;
+      }
+      const res = await doc.save(); if (round > 0) return { bytes: res, done, fail: fail.concat(bad), hidden, spots };
+      const chk = await T.lines(res), before = cover.size;   // read the result again: nothing else may have changed, the old text must be gone
+      for (const p in J) { if (cover.has(p) || !J[p].drawn) continue; const o = count(L.filter(l => l.pg === +p).map(l => l.text).join('')); J[p].drawn.forEach(s => { const a = count(s.old), b = count(s.text); Object.keys(a).forEach(k => { o[k] = (o[k] || 0) - a[k]; }); Object.keys(b).forEach(k => { o[k] = (o[k] || 0) + b[k]; }); }); if (!same(o, count(chk.L.filter(l => l.pg === +p).map(l => l.text).join('')))) cover.add(p); }
+      if (cover.size === before) return { bytes: res, done, fail: fail.concat(bad), hidden, spots };
+    }
+  };
+})();
+</script>
+
+<!-- v3.16.0 BadalPage – the blue cloud of the 62368-1 report form: at every required field it says, with a joke and the member's name, what to fill, why, and what goes wrong without it.
+     "Required and empty" comes from the form itself (class nil, see "missing" in Index.html). It only talks – it never fills or changes a value. Hide / language / "bhai or ji" are remembered in this browser. -->
+<style>
+#badal{position:absolute;z-index:45;width:430px;color:#fff;pointer-events:none;transition:left .35s cubic-bezier(.3,1.3,.5,1),top .35s cubic-bezier(.3,1.3,.5,1);font-size:14.5px;line-height:1.42}
+#badal[hidden],#badalOn[hidden]{display:none}#badal .fl{animation:bdF 3.6s infinite ease-in-out}@keyframes bdF{50%{transform:translateY(-6px)}}
+#badal .pf{position:relative;background:#1273bf;border-radius:56px;padding:14px 30px 18px;filter:drop-shadow(0 8px 16px rgba(8,40,80,.35))}
+#badal .pf>i{position:absolute;background:#1273bf;border-radius:50%}#badal .tx{position:relative}
+#badal b.q{display:block;font-size:18.5px;line-height:1.25;margin:0 70px 6px 0}#badal p{margin:4px 0 0;color:#fff}#badal p strong{color:#ffe48a}
+#badal .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#badal button{pointer-events:auto;border:1px solid #fff;border-radius:16px;background:transparent;color:#fff;font:600 13px/1.2 inherit;font-family:inherit;padding:7px 12px;min-height:32px;margin:0;box-shadow:none;cursor:pointer}#badal button.m{background:#fff;color:#1273bf}
+#badal svg{position:absolute;right:30px;top:-30px;width:78px;height:52px}
+#badal .tl,#badal .tl::after{position:absolute;width:20px;height:20px;border-radius:50%;background:#1273bf}#badal .tl::after{content:"";width:11px;height:11px}
+#badal.dn .tl{left:46px;bottom:-22px}#badal.dn .tl::after{left:-10px;top:19px}#badal.up .tl{left:46px;top:-52px}#badal.up .tl::after{left:-10px;top:-12px}#badal.sd .tl{left:-21px;top:44px}#badal.sd .tl::after{left:-14px;top:9px}
+#badal .dr{display:none;position:absolute;left:0;right:0;bottom:-34px;height:34px}#badal.sad .dr{display:block}#badal .dr i{position:absolute;width:7px;height:14px;border-radius:50% 50% 50% 50%/70% 70% 40% 40%;background:#5bb2ee;animation:bdD 1.1s infinite linear}@keyframes bdD{from{transform:translateY(-6px);opacity:1}to{transform:translateY(22px);opacity:0}}
+#badalOn{position:fixed;right:16px;bottom:16px;z-index:44;border:0;border-radius:22px;background:#1273bf;color:#fff;padding:10px 16px;font-weight:600;min-height:44px;cursor:pointer;box-shadow:0 6px 16px -6px rgba(8,40,80,.6)}
+@media(prefers-reduced-motion:reduce){#badal,#badal .fl,#badal .dr i{animation:none;transition:none}}@media print{#badal,#badalOn{display:none}}
+</style>
+<script>
+(function () {
+  const q = id => document.getElementById(id), FORM = q('product') && q('product').closest('main'); if (!FORM || !q('btnGen') || q('badal')) return;
+  const E = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem('badal_' + k); localStorage.setItem('badal_' + k, v); } catch (e) { } return v; };
+  // id: [Hinglish question, what, why, else (joke), English what + why, English else]. {n} = name with bhai / ji
+  const M = {
+    fCcl: ['{n}, CCL ki file to do!', 'Critical component list wali .docx file chuno.', 'Table 4.1.2 isi se banti hai: transformer, power supply, battery, sab.', 'Report mein parts ki list khaali, jaise shaadi ka card bina dulhe ke naam ke.', 'Choose the CCL (.docx). Table 4.1.2 is made from it.', 'A parts list without parts.'],
+    product: ['Ye hai kya cheez, {n}?', 'List mein se product chuno.', 'Isi se report type aur kaun se tables lagenge, ye tay hota hai.', 'Report TV samajh kar adapter ke screen ka size poochhegi.', 'Choose the product. It sets the report type and the tables.', 'The report will ask the adapter for its screen size.'],
+    otherName: ['Anokhi cheez laaye ho, {n}!', 'List mein nahi hai to product ka naam yahan likho.', 'Report ke title aur description mein yahi naam jayega.', 'Report ka title hoga "Pata nahi kya".', 'Write the product name. It goes into the title.', 'The title will read "something".'],
+    testItem: ['Test kiska hua, {n}?', 'Page 1 aur page 2 par jo product name chhapega, wahi.', 'Reviewer sabse pehle yahi padhta hai.', 'Pehle hi page par khaali jagah, aur reviewer ki aankh seedhi wahin.', 'The product name printed on pages 1 and 2.', 'A hole on the very first page.'],
+    ptype: ['Report kis type ki, {n}?', 'Product chunoge to ye aksar khud aa jata hai. Bas check kar lo.', 'Type ke hisaab se hi clauses aur tables khulte hain.', 'Adapter ki report mein HDMI dhoondte reh jaoge.', 'Check the report type. Clauses and tables depend on it.', 'You will look for HDMI in an adapter report.'],
+    tipCls: ['{n}, earth hai ya bina earth ke jeena hai?', 'Earth par bharosa hai to Class I. Double ya reinforced insulation hai to Class II. Sirf ES1 supply (jaise 12 V) to Class III.', 'Isi se earthing aur insulation ke tests tay hote hain.', 'Report us product ka earth dhoondhti rahegi jismein earth hai hi nahi. Bechari.', 'Class I relies on earth, Class II on double or reinforced insulation, Class III runs only from ES1. It decides the earthing and insulation tests.', 'The report searches for an earth wire that was never there.'],
+    tipSupply: ['Bijli kahan se aati hai, {n}?', 'AC mains, adapter wala DC, ya battery: jaisa product hai waisa likho.', 'Mains se chale ya ES1 se, poora insulation ka khel isi par hai.', 'Product chalega, par report sochti rahegi kaise.', 'AC mains, external supply or battery. The insulation tests depend on it.', 'It runs, and the report wonders how.'],
+    tipTol: ['Voltage kitna upar-neeche hoga, {n}?', 'Supply tolerance, aam taur par +10%/-10%.', 'Tests sabse kharaab voltage par hote hain, jaise 240 V ka 264 V.', 'Test seedhe 240 par, aur gaon ki line 264 par hans rahi hogi.', 'Usually +10%/-10%. The tests use the worst voltage.', 'You test at 240 V and the village line laughs at 264 V.'],
+    tipProt: ['Ghar ka MCB kitne ka, {n}?', 'Protective device ki current rating. India ke liye aksar 16 A.', 'Earthing aur fault tests isi current ko maante hain.', 'Fault hoga to MCB poochhega "main kab girun?"', 'Rating of the protective device, usually 16 A in India. Used for earthing and fault tests.', 'The breaker asks "when do I trip?"'],
+    tipOvc: ['Bijli ke jhatke kitne bade, {n}?', 'Overvoltage category. Plug wale product mein aksar OVC II.', 'Mains par 230 V aur OVC II ho to transient 2500 V peak, aur clearance usi se nikalta hai.', 'Aasmaani bijli aayegi aur clearance table bolegi "mujhe to bataya hi nahi".', 'Usually OVC II for plug-in products. It sets the transient voltage for clearances.', 'Lightning comes and the clearance table was never told.'],
+    tipSpecial: ['Koi khaas jagah lagega, {n}?', 'Special jagah ho to likho, nahi to N/A.', 'Khaas jagah ke liye alag requirement lag sakti hai.', 'Reviewer sochega ye bathroom mein tangne wala TV hai.', 'Write it, or N/A.', 'The reviewer imagines a TV in the shower.'],
+    tipPd: ['Dhool-mitti kitni, {n}?', 'Pollution degree. Ghar aur office ke liye aksar PD2.', 'Creepage distance isi se badalti hai.', 'Dhool jam jayegi, creepage wala scale ghar bhool jayega.', 'Usually PD2 for home and office. Creepage depends on it.', 'The dust arrives before the creepage limit does.'],
+    tipMg: ['Insulation ka gotra batao, {n}!', 'Material group (CTI). CTI pata nahi to IIIb maana jata hai.', 'Creepage table mein sahi column isi se milta hai.', 'Creepage table mein andhere mein teer chalega.', 'Material group by CTI. Unknown CTI counts as IIIb. It picks the creepage column.', 'You will read the creepage table with closed eyes.'],
+    tma: ['Garmi kitni jhelega, {n}?', 'Manufacturer ne jitne °C tak chalane ko kaha hai, wahi Tma. Apne kamre ka temperature nahi!', 'Heating ki readings isi ke hisaab se limit se milti hain.', 'Heating table AC room mein baithi rahegi aur product May ki dhoop mein pakoda ban jayega.', 'The highest ambient the manufacturer allows, not your room temperature. Heating limits use it.', 'The table sits in the AC while the product fries in May.'],
+    tipIp: ['Paani se dosti hai ya dushmani, {n}?', 'IP class label se. Aam product IPX0.', 'IP rating ho to paani aur dhool ke test lagte hain.', 'Koi baarish mein test karne nikal jayega.', 'IP class from the label, usually IPX0.', 'Somebody will take it out in the rain.'],
+    tipPsys: ['Mains ka system, {n}?', 'TN, TT ya IT. Aam taur par TN.', 'IT system mein voltage aur tests alag ho sakte hain.', 'IT likh diya to log computer department dhoondhenge.', 'TN, TT or IT, usually TN.', 'Write IT and people call the computer department.'],
+    tipAlt: ['Kitni unchai par chalega, {n}?', 'Product kitne metre tak chalega, list mein se chuno.', '2000 m se upar hawa patli, isliye clearance badhana padta hai.', 'Product Leh pahunch jayega aur clearance Noida mein reh jayegi.', 'Above 2000 m the air is thinner and clearances must grow.', 'The product reaches Leh, the clearance stays in Noida.'],
+    tipLabAlt: ['Aur lab kitni unchai par, {n}?', 'Test lab ki altitude, jaise < 1000 m.', 'Electric strength test ka voltage altitude se judta hai.', 'Auditor poochhega, aur aap khidki se baahar dekhoge.', 'Altitude of the test laboratory, e.g. < 1000 m.', 'The auditor asks and you look out of the window.'],
+    mass: ['{n}, product ka wajan, aapka nahi!', 'Taraazu par rakho aur kg mein likho. 350 gram matlab 0.350.', 'Mass se MS class aur stability test tay hota hai.', '350 likh diya to report crane mangwa legi.', 'Weigh it and write kg: 350 g is 0.350. It decides the MS class.', 'Write 350 and the report orders a crane.'],
+    vSize: ['Chhed kitna bada, {n}?', 'Sabse bade ventilation opening ka size, mm mein.', '5 mm se bade chhed mein cheezein andar girne ka sawaal uthta hai (Annex P).', 'Chhipkali andar flat book kar legi.', 'Largest opening in mm. Above 5 mm, entry of objects is a question (Annex P).', 'A lizard will rent the place.'],
+    vWidth: ['Aur slot kitna patla, {n}?', 'Slot ki sabse chhoti chaudai, mm mein.', '1 mm tak ke patle slot ko lambai ki chhoot milti hai (Annex P).', 'Report ko lagega slot nahi, darwaza hai.', 'Slot width in mm. Up to 1 mm the length does not matter (Annex P).', 'The report thinks it is a door.'],
+    manufName: ['Ye product kiske ghar ka hai, {n}?', 'Manufacturer ka poora naam, test request se dekh kar. Pvt. Ltd. bhool mat jana.', 'BIS application mein jo naam hai, report mein bhi wahi chahiye.', 'Ek "Ltd." chhoota aur poori file line mein sabse peeche.', 'The full name as in the test request.', 'One missing "Ltd." and the file goes to the back of the queue.'],
+    manufAddr: ['Aur rehta kahan hai, {n}?', 'Factory ka poora pata, test request jaisa.', 'BIS factory ke pate se hi registration jodta hai.', 'BIS ki chitthi padosi ke ghar pahunchegi.', 'The factory address as in the test request.', 'The BIS letter reaches the neighbour.'],
+    brand: ['Brand ka naam roshan karo, {n}!', 'Label par jo brand hai, wahi spelling.', 'Brand label, test request aur report mein ek hona chahiye.', 'Ek akshar galat aur brand ka "duplicate maal" ban jayega.', 'The brand exactly as on the label.', 'One wrong letter and it looks like a copy.'],
+    model: ['{n}, model ka naam to batao!', 'Label par chhapa Model No., hoo-ba-hoo. Space aur dash bhi.', 'Report, label aur BIS test request mein ek hi model dikhna chahiye.', 'BIS wale poochhenge "ye kiska bachcha hai?" aur report query ke saath ghar laut aayegi.', 'The Model No. exactly as on the label.', 'The report comes home with a query.'],
+    trNo: ['Test request ka number, {n}?', 'BIS test request par likha number.', 'Isi se sample aur report ka rishta judta hai.', 'Sample aur report ek doosre ko pehchanenge nahi.', 'The number on the BIS test request.', 'Sample and report will not know each other.'],
+    inputText: ['Label par kya chhapa hai, {n}?', 'Poora rated input jaisa label par hai, jaise 100-240 V~, 50-60 Hz, 1.5 A.', 'Report ka marking label se milna chahiye.', 'Reviewer label aur report pakad kar "antar dhoondho" khelega.', 'The full rated input as marked.', 'The reviewer plays "spot the difference".'],
+    inV: ['{n}, ab voltage ka khaali sthaan bharo!', 'Label wala rated voltage, jaise 100-240 V.', 'Input test, working voltage aur hi-pot, sab isi par tike hain.', 'Hi-pot machine poochhegi "kitna doon?" aur aap bologe "andaaze se". Phir jhatka report ko lagega.', 'The rated voltage from the label. Input test, working voltage and hi-pot start from it.', 'The hi-pot tester asks "how much?" and you say "surprise me".'],
+    inHz: ['Frequency pakdo, {n}!', 'Jaise 50/60 Hz. DC ho to --.', 'Touch current aur heating mein frequency bhi likhi jaati hai.', 'Radio Mirchi lag jayega, test nahi.', 'E.g. 50/60 Hz, or -- for DC.', 'You will tune a radio, not a test.'],
+    inI: ['Kitna current peeta hai ye, {n}?', 'Label par likha rated input current, ampere mein.', 'Input test (B.2.5) mein naapa hua current rated se 10% se zyada upar nahi ja sakta.', 'Limit hi nahi hogi to product 5 A pee jaye, report bolegi "sab theek hai".', 'The rated input current. In the input test the measured current may not exceed it by more than 10%.', 'It could drink 5 A and the report says "looks fine".'],
+    ratedP: ['Power dikhao, {n}!', 'Rated power W mein, jaisa label par. Nahi likha to N/A.', 'Input table aur load ki setting isse milti hai.', 'Load bank khaali haath khada rahega.', 'Rated power in W as marked, or N/A.', 'The load bank stands there with empty hands.'],
+    batSpec: ['Battery ka biodata, {n}?', 'Voltage, mAh aur type, jaisa battery par chhapa hai.', 'Annex M ke battery tests isi se shuru hote hain.', 'Battery phoolegi aur report bolegi "kaun si battery?"', 'Voltage, mAh and type as printed. Annex M starts here.', 'The report asks "which battery?"'],
+    chgV: ['Charging voltage ki had, {n}?', 'Cell datasheet wala maximum charging voltage.', 'Annex M mein charging isse upar nahi jaani chahiye.', 'Battery zyada kha legi aur pet phool jayega.', 'Maximum charging voltage from the cell datasheet.', 'The battery overeats.'],
+    chgI: ['Aur charging current ki had, {n}?', 'Cell datasheet wala maximum charging current.', 'Annex M ka charging safeguard isi se milaya jata hai.', 'Battery express speed mein garam hogi.', 'Maximum charging current from the cell datasheet.', 'The battery heats at express speed.'],
+    laeq: ['Kaan bachao, {n}!', 'Maximum acoustic output LAeq,T, dB(A) mein.', 'Headphone wale product mein 10.6 ki sound limit isi se dekhte hain.', 'User bahra aur report chup.', 'Maximum acoustic output in dB(A), for 10.6.', 'The user goes deaf and the report stays silent.'],
+    ipsIn: ['Andar wali power supply ka input, {n}?', 'Internal power supply ka rated input, jaise 100-240 V~.', 'Andar ke PSU ki rating product se milni chahiye.', 'Andar wala bechara bhookha samjha jayega.', 'Rated input of the internal power supply.', 'Poor thing, nobody knows what it eats.'],
+    ipsV: ['Andar wale circuit ka voltage, {n}?', 'Secondary side ka DC voltage.', 'ES1 ki steady DC limit 60 V hai. Isi se pata chalta hai ki user chhoo sakta hai ya nahi.', 'User poochhega "chhoo loon?" aur report bolegi "pata nahi, aap hi try karo". Aisi report nahi chahiye!', 'The secondary DC voltage. The steady DC limit of ES1 is 60 V.', 'The user asks "safe to touch?" and the report says "no idea".'],
+    ipsI: ['Aur kitna current deta hai, {n}?', 'Secondary circuit ka current, ampere mein.', 'Voltage aur current se PS class (PS1, PS2, PS3) aur aag ka risk samajh aata hai.', 'PS table bolegi "aag lagegi ya nahi, 50-50".', 'The secondary current in A. It helps to find the PS class.', 'The PS table answers "fire? fifty-fifty".'],
+    testHzSel: ['Lab mein kitne Hz, {n}?', 'Jis mains frequency par test kiya, wahi.', 'Poori report mein yahi frequency jayegi.', 'Aadhi report 50 par, aadhi 60 par naachegi.', 'The mains frequency really used for the tests.', 'Half the report dances at 50, half at 60.'],
+    receiptNo: ['Sample ki parchi kahan hai, {n}?', 'Receipt ya job order number.', 'Sample kab, kaise aaya, iska sabooot yahi hai.', 'Auditor poochhega "sample udkar aaya tha kya?"', 'Receipt or job order number.', 'The auditor asks if the sample flew in.'],
+    serial: ['Serial number, {n}?', 'Sample ka serial number. Na ho to Nil.', 'Isi se pata chalta hai ki kaun sa piece test hua.', 'Do same sample aur aap "ye wala... nahi wo wala".', 'Serial No. of the sample, or Nil.', 'Two samples and "this one, no, that one".'],
+    receipt: ['Sample kab aaya, {n}?', 'Sample milne ki date.', 'Test is date ke baad hi shuru ho sakte hain.', 'Time machine wali lab kehlaoge.', 'Date the sample was received. Tests start after it.', 'You will be known as the time machine lab.'],
+    testFrom: ['Test kab shuru hue, {n}?', 'Jis din sach mein pehla test hua.', 'Receipt date ke baad aur instrument calibration ke andar honi chahiye.', 'Auditor calendar nikal lega. Lal pen ke saath.', 'The day the first test was really done.', 'The auditor takes out a calendar and a red pen.'],
+    testTo: ['Aur khatam kab, {n}?', 'Aakhri test ki asli date.', 'Issue date isse pehle nahi ho sakti.', 'Report bolegi test abhi bhi chal rahe hain.', 'The day the last test was really done.', 'The report says the tests still go on.'],
+    reportNo: ['Report ka apna naam, {n}?', 'Aapki lab ka Report Reference No.', 'Har page ke header mein yahi chhapega.', 'Bina naam ki report aur bina number ki gaadi, dono pakdi jaati hain.', 'The Report Reference No. of your lab. It is on every page.', 'A report without a number gets stopped like a car without a plate.'],
+    issueDate: ['Report kab nikli, {n}?', 'Issue karne ki date.', 'Aakhri test ke baad ki date honi chahiye.', 'Result pehle, paper baad mein. School wale bhi maan nahi rahe.', 'The date of issue, after the last test.', 'Results before the exam, not even school allows that.'],
+    sgTn: ['Mehnat kisne ki, {n}?', 'Jisne test kiya uska naam.', 'Tested by ke bina report adhoori hai.', 'Test bhoot ne kiya, aisa likhna padega.', 'Name of the person who tested.', 'Then a ghost did the tests.'],
+    sgAn: ['Haan kisne bola, {n}?', 'Approve karne wale ka naam.', 'Approved by ke bina report jaari nahi honi chahiye.', 'Sab bolenge "maine nahi kiya".', 'Name of the person who approves.', 'Everybody will say "not me".'],
+    labName: ['Apni lab ka naam bhool gaye, {n}?', 'Laboratory ka poora naam.', 'Report aapki lab ki pehchaan hai.', 'Mehnat aapki, naam kisi aur lab ka.', 'The full name of the laboratory.', 'Your work, somebody else’s fame.']
+  };
+  const UI = { hi: { why: 'Kyu zaroori', els: 'Nahi to', next: 'Agla khaali', hide: 'Chhupao', lang: 'English', ok: ['Wah {n}, kya baat hai!', 'Shabaash {n}!', '{n}, aap to chha gaye!'], okT: 'Ye khaana bhar gaya. Ek nazar label ya test request par daal lo.', all: 'Sab bhar diya, {n}! Salaam hai.', allT: 'Ab aaram se Generate dabao. Main zara dhoop sekne ja raha hoon.', stop: 'Ruko ruko!', gq: '{n}, ye bhi bhar do!', gw: '{l}: label, test request ya lab record se dekh kar likho.', gy: 'Generate ko ye khaana bhi chahiye.', ge: 'Lagu nahi hota to N/A ya Nil likho. Khaali chhodoge to main yahin baras jaunga.' },
+    en: { why: 'Why', els: 'If not', next: 'Next empty', hide: 'Hide', lang: 'Hinglish', ok: ['Well done, {n}!', 'Lovely, {n}!'], okT: 'This one is filled. Compare it once with the label or the test request.', all: 'All filled, {n}!', allT: 'Press Generate. I am off to find some sunshine.', stop: 'Wait, wait!', gq: '{n}, this one too!', gw: '{l}: write it from the label, the test request or the lab records.', gy: '', ge: 'Write N/A or Nil where it does not apply. Empty means I rain right here.' } };
+  let lang = mem('lang') === 'en' ? 'en' : 'hi', ji = mem('ji') === '1', off = mem('off') === '1', cur = null, sad = false, t1 = 0, t2 = 0, okN = 0;
+  const C = document.createElement('div'); C.id = 'badal'; C.hidden = true; C.setAttribute('role', 'status');
+  C.innerHTML = '<div class="fl"><div class="pf"><i style="width:96px;height:96px;left:36px;top:-32px"></i><i style="width:124px;height:124px;left:112px;top:-46px"></i><i style="width:96px;height:96px;right:24px;top:-34px"></i><i style="width:84px;height:60px;left:52px;bottom:-12px"></i><i style="width:104px;height:64px;left:48%;bottom:-15px"></i><div class="tl"></div><svg viewBox="0 0 84 56" aria-hidden="true"><g fill="#fff"><circle cx="24" cy="20" r="9"/><circle cx="58" cy="20" r="9"/></g><g fill="#0b2545"><circle cx="22" cy="21" r="4.5"/><circle cx="56" cy="21" r="4.5"/></g><path class="mo" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><div class="tx"></div></div><div class="dr"><i style="left:22%"></i><i style="left:42%;animation-delay:.4s"></i><i style="left:60%;animation-delay:.15s"></i><i style="left:78%;animation-delay:.6s"></i></div></div>';
+  document.body.appendChild(C);
+  const B = document.createElement('button'); B.type = 'button'; B.id = 'badalOn'; B.textContent = '☁ Badal bulao'; B.hidden = true; document.body.appendChild(B);
+  const name = () => { let n = ''; try { n = ME && ME.role !== 'admin' && !/^admin/i.test(ME.name || '') ? String(ME.name || '').trim().split(/\s+/).filter(x => !/^(mr|mrs|ms|dr|er|md|shri|smt)\.?$/i.test(x))[0] || '' : 'Boss'; } catch (e) { } n = n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'Dost'; return lang === 'hi' ? n + (ji ? ' ji' : n === 'Boss' || n === 'Dost' ? '' : ' bhai') : n; };
+  const fill = s => E(s).replace(/\{n\}/g, E(name())), shown = e => e && e.offsetParent !== null, boxOf = e => e.closest('.nil,.miss') || e.closest('div') || e;
+  const empty = e => e.type === 'file' ? !e.files.length : !String(e.value || '').trim();
+  const ctrl = b => Array.from(b.querySelectorAll('input,select,textarea')).find(x => x.id && shown(x) && empty(x) && !/checkbox|radio/.test(x.type));
+  const empties = () => { const L = Array.from(FORM.querySelectorAll('.nil')).map(ctrl).filter(Boolean), f = q('fCcl'); if (f && shown(f) && empty(f)) L.unshift(f); return L.filter((x, i) => L.indexOf(x) === i); };
+  const needed = e => !!(e && e.id && (M[e.id] || e.closest('.nil')));
+  function place() {
+    if (C.hidden || !cur) return; if (!shown(cur)) { C.hidden = true; return; }
+    const r = boxOf(cur).getBoundingClientRect(), W = document.documentElement.clientWidth, X = scrollX, Y = scrollY, m = FORM.getBoundingClientRect(), bar = q('stepBar'), top = Math.max(64, bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0);
+    const side = W - m.right; C.classList.remove('dn', 'up', 'sd');
+    if (side >= 400) { C.style.width = Math.min(460, side - 50) + 'px'; C.classList.add('sd'); C.style.left = X + m.right + 24 + 'px'; C.style.top = Y + r.top - 30 + 'px'; return; }
+    C.style.width = Math.min(W - 24, W < 700 ? 420 : 560) + 'px'; const w = C.offsetWidth, h = C.offsetHeight, above = r.top - top >= h + 60;
+    C.classList.add(above ? 'dn' : 'up'); C.style.left = X + Math.max(12, Math.min(W - w - 12, r.left - 30)) + 'px'; C.style.top = Y + (above ? r.top - h - 30 : r.bottom + 62) + 'px';
+  }
+  function talk(state) {   // ask | sad | ok | all
+    if (off || !cur) { C.hidden = true; return; } const U = UI[lang], m = M[cur.id], lab = ((FORM.querySelector('label[for="' + cur.id + '"]') || {}).textContent || '').replace(/\s*(\*|Learn)\s*/g, ' ').trim() || 'Ye khaana'; let h;
+    if (state === 'all') h = '<b class="q">' + fill(U.all) + '</b><p>' + fill(U.allT) + '</p>';
+    else if (state === 'ok') h = '<b class="q">' + fill(U.ok[okN++ % U.ok.length]) + '</b><p>' + fill(U.okT) + '</p>';
+    else {
+      const L = m ? (lang === 'hi' ? m.slice(0, 4) : ['{n}, ' + lab + '?', m[4], '', m[5]]) : [U.gq, U.gw.replace('{l}', lab), U.gy, U.ge];
+      h = '<b class="q">' + (state === 'sad' ? E(U.stop) + ' ' : '') + fill(L[0]) + '</b><p>' + fill(L[1]) + '</p>' + (L[2] ? '<p><strong>' + U.why + ':</strong> ' + fill(L[2]) + '</p>' : '') + '<p><strong>' + U.els + ':</strong> ' + fill(L[3]) + '</p>';
+    }
+    C.querySelector('.tx').innerHTML = h + '<div class="bt">' + (state === 'all' ? '' : '<button type="button" class="m" data-b="n">' + U.next + '</button>') + '<button type="button" data-b="l">' + U.lang + '</button>' + (lang === 'hi' ? '<button type="button" data-b="j">' + (ji ? 'bhai bolo' : 'ji bolo') + '</button>' : '') + '<button type="button" data-b="h">' + U.hide + '</button></div>';
+    C.classList.toggle('sad', state === 'sad'); C.querySelector('.mo').setAttribute('d', state === 'ok' || state === 'all' ? 'M28 38 Q41 52 54 38' : state === 'sad' ? 'M28 48 Q41 34 54 48' : 'M32 44 h18');
+    C.dataset.s = state; C.hidden = false; B.hidden = true; place();
+  }
+  const show = e => { cur = e; talk(!empty(e) ? 'ok' : sad ? 'sad' : 'ask'); };
+  function next() { const L = empties(), k = L.find(x => cur && (cur.compareDocumentPosition(x) & 4)) || L[0]; if (!k) { talk('all'); return; } boxOf(k).scrollIntoView({ block: 'center' }); cur = k; k.focus({ preventScroll: true }); show(k); }
+  C.addEventListener('mousedown', e => e.preventDefault());
+  C.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b;
+    if (k === 'n') next(); else if (k === 'l') { lang = lang === 'hi' ? 'en' : 'hi'; mem('lang', lang); talk(C.dataset.s); } else if (k === 'j') { ji = !ji; mem('ji', ji ? '1' : '0'); talk(C.dataset.s); } else { off = true; mem('off', '1'); C.hidden = true; B.hidden = false; } });
+  B.onclick = () => { off = false; mem('off', '0'); B.hidden = true; if (cur && shown(cur)) show(cur); else next(); };
+  FORM.addEventListener('focusin', e => { clearTimeout(t1); if (needed(e.target) && shown(e.target)) { if (empty(e.target)) show(e.target); else if (cur !== e.target) { cur = e.target; C.hidden = true; } } else if (!C.contains(e.target)) C.hidden = true; if (off) B.hidden = false; });
+  document.addEventListener('pointerdown', e => { if (!C.hidden && !C.contains(e.target) && e.target !== cur && !(cur && boxOf(cur).contains(e.target))) t1 = setTimeout(() => { if (document.activeElement !== cur) C.hidden = true; }, 250); });
+  const typed = e => { if (e.target !== cur || C.hidden && !needed(cur)) return; clearTimeout(t2); t2 = setTimeout(() => { if (off || !cur) return; if (empty(cur)) talk(sad ? 'sad' : 'ask'); else if (!empties().length) { sad = false; talk('all'); } else if (C.dataset.s !== 'ok' || C.hidden) { talk('ok'); const k = cur; setTimeout(() => { if (cur === k && C.dataset.s === 'ok') C.hidden = true; }, 5000); } }, e.type === 'change' ? 250 : 900); };
+  FORM.addEventListener('input', typed); FORM.addEventListener('change', typed);
+  // Generate with empty fields: the form marks them (class miss), maybe only after the dialogs – then it rains at the first one
+  let gen = 0, t3 = 0; addEventListener('click', e => { if (e.target.closest && e.target.closest('#btnGen')) { gen = Date.now(); sad = false; } }, true);
+  new MutationObserver(L => { if (Date.now() - gen > 600000 || !L.some(x => x.target.classList && x.target.classList.contains('miss'))) return; clearTimeout(t3); t3 = setTimeout(() => {
+    const k = Array.from(FORM.querySelectorAll('.miss')).map(ctrl).filter(Boolean)[0]; if (!k) return; gen = 0; sad = true; cur = k; if (off) { B.hidden = false; return; }
+    boxOf(k).scrollIntoView({ block: 'center' }); k.focus({ preventScroll: true }); show(k); setTimeout(place, 800);
+  }, 350); }).observe(FORM, { attributes: true, attributeFilter: ['class'], subtree: true });
+  let raf = 0; const re = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); }; addEventListener('resize', re); new ResizeObserver(re).observe(FORM);
+  const seen = new IntersectionObserver(() => { if (!shown(FORM)) { C.hidden = true; B.hidden = true; } }); seen.observe(FORM);
+  window.BADAL = { show, next };
 })();
 </script>
 
