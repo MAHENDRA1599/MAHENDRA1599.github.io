@@ -5891,7 +5891,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const t = String(f.find).trim(), o = [], put = x => { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && x !== t && x.length <= 300 && !o.some(y => y.toLowerCase() === x.toLowerCase())) o.push(x); };
     if (/^(p|f|n\/?a|pass|fail)$/i.test(t)) { const r = (String(f.rep || f.should).match(/^\s*(P|F|N\/A)\b/) || [])[1]; put(r); ['P', 'N/A', 'F'].forEach(put); return o; }
     const same = String(f.rep || '').trim() === t; (String(f.should).match(/["“'‘]([^"”'’]{2,120})["”'’]/g) || []).forEach(q => put(q.slice(1, -1)));
-    if (!same || !f.rep) { const r = String(f.rep || f.should); if (!DESC.test(r) && !ADV0.test(r)) { put(goOn(f, r)); const c = cut(r); if (c.length > 2) put(goOn(f, c)); } const s = cut(f.should); if (s.length > 2 && s.length <= 80 && !DESC.test(s) && !ADV0.test(s)) put(s); }
+    if (!same || !f.rep) { const r = String(f.rep || f.should); if (!DESC.test(r) && !ADV0.test(r)) { const c = cut(r); if (!/\b(or|and)?\s*\b(give|correct|add|write|state|make|attach|mention)\b/i.test(r)) put(goOn(f, r)); if (c.length > 2) put(goOn(f, c)); } const s = cut(f.should); if (s.length > 2 && s.length <= 80 && !DESC.test(s) && !ADV0.test(s)) put(s); }
     return o.slice(0, 4);
   }
   const textOf = f => { if (V.ed[f.no] !== undefined) return V.ed[f.no]; const x = V.info.edit && V.info.edit.edits.find(y => y.no === f.no); return x ? x.text : goOn(f, suggest(f)); };
