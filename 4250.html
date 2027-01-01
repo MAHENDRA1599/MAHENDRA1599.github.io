@@ -5788,7 +5788,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const n = ++V.n, body = el('igCmpB'); Object.keys(V.pane).forEach(shut); V.data = {}; V.info = null; el('igNos').innerHTML = ''; el('igCmp').classList.add('open'); body.textContent = 'Opening…';
     if (scroll) el('igCmp').scrollIntoView({ behavior: 'smooth', block: 'start' });
     let I; try { I = await srv('apiIgView', ref); } catch (e) { if (n === V.n) body.innerHTML = '<span class="status warn">' + esc(errTxt(e)) + '</span>'; return; } if (n !== V.n) return;
-    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.ed = {}; el('igEdB').hidden = true; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
+    V.info = I; V.on = { issues: I.issues, marked: I.marked, qna: true }; V.ed = {}; V.rest = null; el('igEdB').hidden = true; V.skip = new Set(I.skip || []); V.save = null; V.dirty = 0; clearTimeout(V.t);
     if (window.RCKASK && ref[0] !== 'R') RCKASK.job(ref, I.name, async () => { await flush(); return I.kind === 'pdf' ? b64Of(new Blob([(await fileOf('marked')).bytes])) : ''; });
     const T = [['issues', '📄 Problems PDF', I.issues], ['marked', '📕 Marked report', I.marked], ['edited', '✅ Edited report', I.edit || (I.mine && I.fixes.length)], ['qna', '💬 Questions', !!window.RCKASK]].filter(x => x[2]).concat(I.docs.map(d => ['doc:' + d.i, '📎 ' + d.kind + ': ' + d.name]));
     body.innerHTML = '<div class="ig-row"><b>' + esc(I.name) + '</b><span style="flex:1"></span><button type="button" class="secondary ig-btn" id="igFull">⛶ Full screen</button></div><div class="ig-row">Show: ' + T.map(x => '<label><input type="checkbox" data-pv="' + x[0] + '"' + (V.on[x[0]] ? ' checked' : '') + '> ' + esc(x[1]) + '</label>').join(' ') + '</div>'
@@ -5826,14 +5826,19 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   // ---- v3.16.0: edited copy of the report (apiIgEditSave; Word on the server, PDF in the browser with PdfEdit.html)
   const DESC = /^(should|must|make|write|check|confirm|attach|add|remove|delete|fail against|as per|according|correct|change|mention|either|limit as)\b|\b(hona chahiye|karein|likhein|hoga)\b/i;
   function own(f) { const t = String(f.find).trim(); return f.kind === 'reading' || f.kind === 'verdict' || /^(p|f|n\/?a|pass|fail|--?)$/i.test(t) || /^[\d.,\s±<>≤≥~%°/-]+\s*(v|a|ma|w|kv|hz|mm|cm|kg|g|n|j|c|°c|k|s|min|h|ω|ohm|mω|%|va|vdc|vac|v d\.c\.)?$/i.test(t) || /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/.test(t); }   // readings, verdicts and dates: the member writes the value
-  function suggest(f) { const r = String(f.rep || '').trim(), n = String(f.find).length; return !r || r === String(f.find).trim() || own(f) || DESC.test(r) || r.length > Math.max(40, n * 3) ? '' : r; }
-  const textOf = f => { if (V.ed[f.no] !== undefined) return V.ed[f.no]; const x = V.info.edit && V.info.edit.edits.find(y => y.no === f.no); return x ? x.text : suggest(f); };
+  // advice ("Evaluate …", "(or give …)") and new measured values are not ready text – the member writes these places
+  const ADV = /^(evaluate|upload|check|give|write|add|use|attach|correct|confirm|measure|state|mention|provide|remove|replace|select|enter|fill|verify|make|put|show|see|refer|change|update|clarify)\b|\bor (give|write|state|add)\b|\b(measured|tested|applied|verdict)\b/i;
+  const fresh = (r, t) => (r.match(/\d+(?:\.\d+)?\s*(?:v|a|ma|µa|w|va|kv|hz|mm|cm|kg|g|n|j|°c|k|ω|ohm|mω|%)(?![a-z])/gi) || []).some(x => !t.replace(/\s/g, '').toLowerCase().includes(x.replace(/\s/g, '').toLowerCase()));
+  function suggest(f) { const r = String(f.rep || '').trim(), n = String(f.find).length; return !r || r === String(f.find).trim() || own(f) || DESC.test(r) || ADV.test(r) || fresh(r, String(f.find)) || r.length > Math.max(40, n * 3) ? '' : r; }
+  const textOf = f => { if (V.ed[f.no] !== undefined) return V.ed[f.no]; const x = V.info.edit && V.info.edit.edits.find(y => y.no === f.no); return x ? x.text : goOn(f, suggest(f)); };
+  const goOn = (f, t) => { const R = (V.rest || {})[f.no], w = x => (String(x).trim().match(/\S+$/) || [''])[0].toLowerCase(); return t && R && w(t) === w(f.find) ? t + ' ' + R : t; };   // only the first line of a long sentence was corrected: keep its rest
   const changes = () => V.info.fixes.filter(f => !V.skip.has(f.no) && f.find).map(f => ({ no: f.no, text: String(textOf(f)).replace(/\s+/g, ' ').trim() })).filter(x => x.text && x.text !== V.info.fixes.find(f => f.no === x.no).find);
-  function editList() {
+  async function editList() {
+    if (V.info.kind === 'pdf' && V.info.mine && !V.rest) { const b = el('igEdB'), n = V.n; b.hidden = false; b.textContent = 'Reading the report…'; try { const o = await get('orig'); V.rest = await PDFREP.rest(o.bytes, V.info.fixes.filter(f => f.find)); } catch (e) { V.rest = {}; } if (n !== V.n) return; }
     const I = V.info, b = el('igEdB'), F = I.fixes.filter(f => !V.skip.has(f.no) && f.find), T = I.kind === 'pdf' ? 'PDF' : 'Word file'; if (!I.mine) return; b.hidden = false;
-    b.innerHTML = '<h3 style="margin:0">✏️ What changes in the report</h3><p class="ig-small" style="margin:4px 0 8px">The ' + F.length + ' ticked points. Check the new text and correct it if needed. An empty box = the report stays as it is at this place. Readings, verdicts and dates are never filled in for you: write only values that were really measured.' + (I.kind === 'pdf' ? ' In a PDF a longer text is written smaller so that it fits its cell.' : '') + '</p>'
-      + F.map(f => '<div class="e"><div><b>#' + f.no + '</b>' + (f.page ? '<br><button type="button" class="secondary ig-btn" data-eg="' + f.no + '">p. ' + f.page + '</button>' : '') + '</div><div><b>' + esc(f.where) + '</b><br><del>' + esc(f.find) + '</del></div><div><textarea data-ed="' + f.no + '" maxlength="800" aria-label="New text of point ' + f.no + '" placeholder="Write the right text">' + esc(textOf(f)) + '</textarea><span class="ig-small ' + (own(f) ? 'own' : '') + '">' + (own(f) ? 'Reading, verdict or date – write the right value yourself. ' : '') + (f.should && f.should !== textOf(f) ? 'Should be: ' + esc(f.should) : '') + '</span></div></div>').join('')
-      + '<div class="ig-row" style="position:sticky;bottom:-12px;background:inherit;padding:10px 0;margin:0;border-top:1px solid #d9e1ea"><button type="button" id="igEdGo"></button><button type="button" class="secondary" id="igEdX">Close</button><span id="igEdS" role="status"></span></div>';
+    b.innerHTML = '<h3 style="margin:0">✏️ What changes in the report</h3><p class="ig-small" style="margin:4px 0 8px">The ' + F.length + ' ticked points. Check the new text and correct it if needed. An empty box = the report stays as it is at this place. Readings, verdicts and dates are never filled in for you: write only values that were really measured.' + (I.kind === 'pdf' ? ' In a PDF a longer text is written smaller so that it fits its cell. The red text is replaced as a whole. A report that is already signed or stamped must be checked and signed again after a change.' : '') + '</p>'
+      + F.map(f => '<div class="e"><div><b>#' + f.no + '</b>' + (f.page ? '<br><button type="button" class="secondary ig-btn" data-eg="' + f.no + '">p. ' + f.page + '</button>' : '') + '</div><div><b>' + esc(f.where) + '</b><br><del>' + esc(f.find + ((V.rest || {})[f.no] ? ' ' + V.rest[f.no] : '')) + '</del></div><div><textarea data-ed="' + f.no + '" maxlength="800" aria-label="New text of point ' + f.no + '" placeholder="Write the right text">' + esc(textOf(f)) + '</textarea><span class="ig-small ' + (own(f) ? 'own' : '') + '">' + (own(f) ? 'Reading, verdict or date – write the right value yourself. ' : '') + (f.should && f.should !== textOf(f) ? 'Should be: ' + esc(f.should) : '') + '</span></div></div>').join('')
+      + '<div class="ig-row" style="position:sticky;bottom:-12px;justify-content:flex-end;background:inherit;padding:10px 0;margin:0;border-top:1px solid #d9e1ea"><button type="button" id="igEdGo"></button><button type="button" class="secondary" id="igEdX">Close</button><span id="igEdS" role="status"></span></div>';
     const cnt = () => { const n = changes().length; el('igEdGo').textContent = 'Make the edited ' + T + ' (' + n + ' change' + (n === 1 ? '' : 's') + ')'; el('igEdGo').disabled = !n; }; cnt();
     b.querySelectorAll('[data-ed]').forEach(t => t.oninput = () => { V.ed[t.dataset.ed] = t.value; cnt(); });
     b.querySelectorAll('[data-eg]').forEach(x => x.onclick = () => { const g = document.querySelector('#igNos [data-no="' + x.dataset.eg + '"]'); if (g) g.click(); });
@@ -6095,13 +6100,24 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     let at = last(new RegExp('(^|\\| )(' + q + ')(?= \\||$)', 'g')); if (at < 0) at = last(new RegExp('(^|[^A-Za-z0-9])(' + q + ')(?![A-Za-z0-9])', 'g')); return at < 0 && find.length > 2 ? t.indexOf(find) : at;
   }
 
+  // a sentence over several lines of a cell: the lines behind the found text that go on with a small letter belong to it
+  function rest(L, l, to) {
+    const end = l.text.indexOf('|', to), seg = l.text.slice(to, end < 0 ? undefined : end); if (seg.trim() || /[.:;]\s*$/.test(l.text.slice(0, to))) return [];
+    const from = l.text.lastIndexOf('|', to - 1) + 1, i0 = l.it.find(i => i.at >= from); if (!i0) return []; const sz = Math.hypot(i0.m[2], i0.m[3]) || 10, out = []; let y = l.y;
+    for (let k = L.indexOf(l) + 1; k < L.length && L[k].pg === l.pg && L[k].y <= y + 1.35 * sz; k++) {
+      if (L[k].y < y + 0.8 * sz) continue; const i = L[k].it.find(j => Math.abs(j.x - i0.x) < 2.5); if (!i || !/^[a-zµ]/.test(i.s)) break;
+      const e = L[k].text.indexOf('|', i.at), t = L[k].text.slice(i.at, e < 0 ? undefined : e).trim(); out.push({ l: L[k], at: i.at, t }); y = L[k].y; if (/[.:;]$/.test(t)) break;
+    }
+    return out;
+  }
+  function place(L, e) { const m = /^L(\d+)$/.exec(e.ref || ''), find = String(e.find || ''); let l = m && L[+m[1]], at = l && find ? locate(l.text, find) : -1; if (at < 0 && find) { const h = L.filter(x => locate(x.text, find) >= 0); if (h.length === 1) { l = h[0]; at = locate(l.text, find); } } return at < 0 ? null : { l, at, to: at + find.length }; }
+  PDFREP.rest = async function (bytes, fixes) { const { L } = await PDFREP.tools.lines(bytes), o = {}; fixes.forEach(f => { const p = place(L, f), R = p ? rest(L, p.l, p.to) : []; if (R.length) o[f.no] = R.map(x => x.t).join(' '); }); return o; };   // { no: 'the rest of the sentence' }
+
   PDFREP.edit = async function (bytes, edits) {   // edits: [{ no, ref, find, text }] → { bytes, done: [no], fail: [{ no, why }], hidden, spots: [{ no, p, x, y, w, h }] }
     const T = PDFREP.tools, { L } = await T.lines(bytes), kitLib = await fontkit_(), fail = [], J = {};
     edits.forEach(e => {
-      const find = String(e.find || ''), text = String(e.text || '').replace(/\s+/g, ' ').trim(), m = /^L(\d+)$/.exec(e.ref || ''); let l = m && L[+m[1]], at = l && find ? locate(l.text, find) : -1;
-      if (at < 0 && find) { const h = L.filter(x => locate(x.text, find) >= 0); if (h.length === 1) { l = h[0]; at = locate(l.text, find); } }
-      if (at < 0) { fail.push({ no: e.no, why: 'the text was not found in the PDF' }); return; }
-      (J[l.pg] = J[l.pg] || []).push({ l, x: { no: e.no, at, to: at + find.length, text } });
+      const text = String(e.text || '').replace(/\s+/g, ' ').trim(), q = place(L, e); if (!q) { fail.push({ no: e.no, why: 'the text was not found in the PDF' }); return; }
+      (J[q.l.pg] = J[q.l.pg] || []).push({ l: q.l, x: { no: e.no, at: q.at, to: q.to, text, more: rest(L, q.l, q.to) } });
     });
     const lib = await T.pdfJs(), pdf = await lib.getDocument({ data: bytes.slice() }).promise;
     for (const p in J) {   // look of the text and free room in the cell, from the drawn page
@@ -6117,14 +6133,16 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
         let e = W - 0.75, b = W + 1; while (e > 0 && !dark(e, -0.15, 0.8, false)) e -= 0.25; while (b < i.w && dark(b, -0.25, 0.97, true)) b += 0.25; b += 0.5; while (b < i.w && !dark(b, -0.15, 0.8, false)) b += 0.25;
         let c = -1, best = 1e9; for (let n = i.s.indexOf(' '); n >= 0; n = i.s.indexOf(' ', n + 1)) { const g = Math.abs(n / i.s.length * i.w - W); if (g < best) { best = g; c = n; } }
         const R = { ...i, s: i.s.slice(c + 1), at: i.at + c + 1, to: i.to, w: i.w - b, m: [t[0], t[1], t[2], t[3], t[4] + u[0] * (b - 0.06 * h), t[5] + u[1] * (b - 0.06 * h)] }; i.s = i.s.slice(0, c); i.to = i.at + c; i.w = e + 0.3; l.it.splice(k + 1, 0, R); } };
-      new Set(J[p].map(y => y.l)).forEach(split);
-      const S = []; J[p].forEach(({ l, x }) => {
+      new Set(J[p].map(y => y.l).concat(...J[p].map(y => y.x.more.map(o => o.l)))).forEach(split);
+      const S = [], gone = []; J[p].forEach(({ l, x }) => {
+        if (gone.some(o => o.l === l && o.at < x.to && o.at + o.t.length > x.at)) { fail.push({ no: x.no, why: 'another point changes the same text' }); return; }
         const I = l.it, brk = k => l.text.slice(I[k].to, I[k + 1].at).indexOf('|') >= 0 || wall(I[k], I[k + 1]); let a = I.findIndex(i => i.to > x.at), b = a; if (a < 0) { fail.push({ no: x.no, why: 'the text was not found in the PDF' }); return; }
         while (b + 1 < I.length && (I[b + 1].at < x.to || !brk(b))) b++;   // to the end of the cell: the words behind move along
         let s = S.find(y => y.l === l && y.a <= b && y.b >= a); if (!s) S.push(s = { l, a, b, e: [] }); s.a = Math.min(s.a, a); s.b = Math.max(s.b, b);
         if (s.e.some(y => y.at < x.to && y.to > x.at)) { fail.push({ no: x.no, why: 'another point changes the same text' }); return; } s.e.push(x);
+        if (x.more.length && x.more.every(o => !S.some(y => y.l === o.l && y.a <= o.l.it.findIndex(i => i.at >= o.at) && y.b >= o.l.it.findIndex(i => i.at >= o.at)))) { gone.push(...x.more); s.more = x.more.map(o => { const M = o.l.it; let c = M.findIndex(i => i.at >= o.at), d = c; while (d + 1 < M.length && o.l.text.slice(M[d].to, M[d + 1].at).indexOf('|') < 0 && !wall(M[d], M[d + 1])) d++; return { l: o.l, a: c, b: d, t: o.l.text.slice(M[c].at, M[d].to) }; }); }
       });
-      J[p] = S; S.forEach(s => { const f = s.l.it[s.a].at; s.old = s.l.text.slice(f, s.l.it[s.b].to); s.text = s.old; s.e.sort((x, y) => y.at - x.at).forEach(x => { s.text = s.text.slice(0, x.at - f) + x.text + s.text.slice(x.to - f); }); });
+      J[p] = S; S.forEach(s => { const f = s.l.it[s.a].at; s.more = s.more || []; s.old = s.l.text.slice(f, s.l.it[s.b].to); s.text = s.old; s.old += s.more.map(o => o.t).join(''); s.e.sort((x, y) => y.at - x.at).forEach(x => { s.text = s.text.slice(0, x.at - f) + x.text + s.text.slice(x.to - f); }); });
       J[p].forEach(s => {
         const f = s.l.it[s.a], z = s.l.it[s.b], t = f.m; s.size = Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]); const d = Math.hypot(t[0], t[1]) || 1; s.u = [t[0] / d, t[1] / d]; s.v = [t[2] / s.size, t[3] / s.size]; s.x = t[4]; s.y = t[5]; s.w = Math.abs((z.m[4] - t[4]) * s.u[0] + (z.m[5] - t[5]) * s.u[1]) + z.w;
         const at = (r, q) => px(s.x + s.u[0] * r + s.v[0] * q, s.y + s.u[1] * r + s.v[1] * q), edge = (from, step) => { for (let r = from, k = 0; k < 3200; k++, r += step) { let all = true; for (let q = -0.25; q <= 0.96; q += 0.15) { const o = at(r, q * s.size); if (!o) return r; if (o[0] + o[1] + o[2] > 600) { all = false; break; } } if (all) return r; } return from + step * 3200; };
@@ -6144,6 +6162,11 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
         const page = pages[p - 1], S = []; let src = '', ops = [];
         for (const s of J[p]) {   // fits? else smaller, else two lines
           const fo = F[s.font], can = new Set(fo.getCharacterSet()); if (Array.from(s.text).some(ch => !can.has(ch.codePointAt(0)))) { s.e.forEach(x => bad.push({ no: x.no, why: 'a character of the new text cannot be written in the PDF' })); continue; }
+          if (s.more.length) {   // the sentence had several lines: the same room for the new text
+            const n = s.more.length + 1, pit = (s.more[n - 2].l.y - s.l.y) / (n - 1); let ok = null;
+            for (let z = s.size; z >= Math.max(3.6, s.size * 0.42) && !ok; z -= s.size * 0.04) { const full = z > s.size * 0.88, m = full ? n : Math.floor(((n - 1) * pit + s.size) / (1.18 * z)), Q = ['']; s.text.split(' ').forEach(w => { const c = (Q[Q.length - 1] + ' ' + w).trim(); if (Q[Q.length - 1] && fo.widthOfTextAtSize(c, z) > s.room) Q.push(w); else Q[Q.length - 1] = c; }); if (Q.length <= m && Q.every(t => fo.widthOfTextAtSize(t, z) <= s.room)) ok = Q.map((t, k) => ({ t, z, up: 0.75 * (s.size - z) - k * (full ? pit : 1.18 * z) })); }
+            if (!ok) { s.e.forEach(x => bad.push({ no: x.no, why: 'the new text is too long for its place – write it shorter' })); continue; } s.fit = ok; S.push(s); continue;
+          }
           const w1 = fo.widthOfTextAtSize(s.text, 1), full = s.mid ? s.room - s.left : s.room; s.fit = [{ t: s.text, z: Math.min(s.size, full / w1) }];
           if (s.fit[0].z < s.size * 0.68) { const W = s.text.split(' '); let b = null; for (let k = 1; k < W.length; k++) { const A = W.slice(0, k).join(' '), B = W.slice(k).join(' '), w = Math.max(fo.widthOfTextAtSize(A, 1), fo.widthOfTextAtSize(B, 1)); if (!b || w < b.w) b = { w, A, B }; } const z = b ? Math.min(s.size * 0.58, full / b.w) : 0; if (z < s.size * 0.42 || z < 3.6) { s.e.forEach(x => bad.push({ no: x.no, why: 'the new text is too long for its place – write it shorter' })); continue; } s.fit = [{ t: b.A, z, up: 0.62 * s.size - 0.1 * z }, { t: b.B, z, up: -0.12 * s.size }]; }
           S.push(s);
@@ -6151,15 +6174,15 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
         if (!S.length) continue; let cov = cover.has(p);
         if (!cov) try { src = content(P, doc, page); ops = shows(src); } catch (e) { cov = true; }
         if (!cov) {
-          const cut = []; S.forEach(s => { s.col = null; let got = false; for (let k = s.a; k <= s.b; k++) { const i = s.l.it[k], u = s.u; let hit = false; ops.forEach((o, n) => { const dx = o.x - i.m[4], dy = o.y - i.m[5], r = dx * u[0] + dy * u[1], q = Math.abs(-dx * u[1] + dy * u[0]); const inside = q < 1.2 && r > -Math.max(1, s.size * 0.35) && r < i.w - 0.3; if (inside && !o.cont) { hit = true; if (!s.col) s.col = o.col; cut.push(o); for (let m = n + 1; m < ops.length && ops[m].cont; m++) cut.push(ops[m]); } }); got = got || hit; } if (!got) cov = true; });
+          const cut = []; S.forEach(s => { s.col = null; let got = false; for (const i of s.l.it.slice(s.a, s.b + 1).concat(...s.more.map(o => o.l.it.slice(o.a, o.b + 1)))) { const u = s.u; let hit = false; ops.forEach((o, n) => { const dx = o.x - i.m[4], dy = o.y - i.m[5], r = dx * u[0] + dy * u[1], q = Math.abs(-dx * u[1] + dy * u[0]); const inside = q < 1.2 && r > -Math.max(1, s.size * 0.35) && r < i.w - 0.3; if (inside && !o.cont) { hit = true; if (!s.col) s.col = o.col; cut.push(o); for (let m = n + 1; m < ops.length && ops[m].cont; m++) cut.push(ops[m]); } }); got = got || hit; } if (!got) cov = true; });
           if (!cov) { const U = Array.from(new Set(cut)).sort((x, y) => y.a - x.a); U.forEach(o => { src = src.slice(0, o.a) + (o.op === 'TJ' ? '[] TJ' : o.op === 'Tj' ? '() Tj' : 'T*') + src.slice(o.b); }); const u8 = new Uint8Array(src.length); for (let k = 0; k < src.length; k++) u8[k] = src.charCodeAt(k); page.node.set(P.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(u8))); }
         }
         if (cov) cover.add(p);
         S.forEach(s => {
           const ang = P.radians(Math.atan2(s.u[1], s.u[0])), pos = (r, q) => ({ x: s.x + s.u[0] * r + s.v[0] * q, y: s.y + s.u[1] * r + s.v[1] * q }), C = s.col, col = !C ? P.rgb(0, 0, 0) : C[0] === 'g' ? P.grayscale(Math.min(1, Math.max(0, C[1]))) : C[0] === 'rg' ? P.rgb(...C.slice(1).map(v => Math.min(1, Math.max(0, v)))) : P.cmyk(...C.slice(1).map(v => Math.min(1, Math.max(0, v))));
-          if (cov) { page.drawRectangle({ ...pos(-0.3, -0.22 * s.size), width: s.w + 0.6, height: s.size * 1.16, rotate: ang, color: P.rgb(...s.bg.map(v => v / 255)) }); hidden++; }
+          if (cov) { page.drawRectangle({ ...pos(-0.3, -0.22 * s.size), width: s.w + 0.6, height: s.size * 1.16, rotate: ang, color: P.rgb(...s.bg.map(v => v / 255)) }); s.more.forEach(o => { const i = o.l.it[o.a], j = o.l.it[o.b]; page.drawRectangle({ x: i.m[4] - 0.3 - s.v[0] * 0.22 * s.size, y: i.m[5] - s.v[1] * 0.22 * s.size, width: Math.abs((j.m[4] - i.m[4]) * s.u[0] + (j.m[5] - i.m[5]) * s.u[1]) + j.w + 0.6, height: s.size * 1.16, rotate: ang, color: P.rgb(...s.bg.map(v => v / 255)) }); }); hidden++; }
           let r0 = 1e9, r1 = -1e9; s.fit.forEach(f => { const w = F[s.font].widthOfTextAtSize(f.t, f.z), r = s.mid ? (s.left + s.room - w) / 2 : 0; r0 = Math.min(r0, r); r1 = Math.max(r1, r + w); page.drawText(f.t, { ...pos(r, f.up || 0), size: f.z, font: F[s.font], color: col, rotate: ang }); });
-          const A = pos(r0 - 1, -0.25 * s.size), B = pos(r1 + 1, s.size), sz = page.getSize(), turned = Math.abs(s.u[1]) > 0.1 || page.getRotation().angle % 360; s.e.forEach(x => { done.push(x.no); if (!turned) spots.push({ no: x.no, p: +p, x: A.x / sz.width, y: 1 - B.y / sz.height, w: (B.x - A.x) / sz.width, h: (B.y - A.y) / sz.height }); });
+          const A = pos(r0 - 1, (s.fit.length > 1 && s.more.length ? s.fit[s.fit.length - 1].up : 0) - 0.25 * s.size), B = pos(r1 + 1, s.size), sz = page.getSize(), turned = Math.abs(s.u[1]) > 0.1 || page.getRotation().angle % 360; s.e.forEach(x => { done.push(x.no); if (!turned) spots.push({ no: x.no, p: +p, x: A.x / sz.width, y: 1 - B.y / sz.height, w: (B.x - A.x) / sz.width, h: (B.y - A.y) / sz.height }); });
         });
         J[p].drawn = S;
       }
