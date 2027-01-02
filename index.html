@@ -418,7 +418,7 @@ h4{margin:16px 0 8px;font-size:14px}
     <label><input type="checkbox" id="useOrd"> Ordinary person</label><label><input type="checkbox" id="useChild"> Children likely present</label>
     <label><input type="checkbox" id="useInst"> Instructed person</label><label><input type="checkbox" id="useSkill"> Skilled person</label><label class="none"><input type="checkbox" class="noneBox"> None – intentionally not ticked</label><a href="#" class="learn" data-help="@group">Learn</a></div>
   <div><label for="tipSupply">Supply connection</label><input id="tipSupply" type="text" list="supplyList" placeholder="e.g. AC mains / DC from external power supply (ES1)"><datalist id="supplyList"><option value="AC mains"><option value="DC mains"><option value="DC, from external power supply (ES1, not mains connected)"><option value="DC, USB port of host equipment (5 V)"><option value="Battery (internal), charged via external power supply"></datalist></div>
-  <div><label for="tipTol">Supply tolerance</label><input id="tipTol" type="text" placeholder="e.g. +10%/-10%"></div>
+  <div id="tolBox"><label for="tipTol">Supply tolerance</label><div style="display:flex;gap:8px;margin-bottom:6px"><label style="flex:1;font-weight:400;font-size:12px">Upper<select id="tolUp"></select></label><label style="flex:1;font-weight:400;font-size:12px">Lower<select id="tolLo"></select></label></div><input id="tipTol" type="text" placeholder="e.g. None or +10%/-10%"><div class="status" id="tolNote"></div></div>
   <div class="wide checks" data-group="Supply connection – type"><label>Supply connection – type</label>
     <label><input type="checkbox" id="cnPlug"> pluggable equipment</label><label><input type="checkbox" id="cnA"> type A</label><label><input type="checkbox" id="cnB"> type B</label>
     <label><input type="checkbox" id="cnPerm"> permanent connection</label><label><input type="checkbox" id="cnDet"> detachable power supply cord</label>
@@ -760,6 +760,30 @@ function applyFeatureVis(){
   document.querySelectorAll('.feats').forEach(e=>e.style.display=(end||$('ftBattery').checked)?'':'none');
 }
 $('product').onchange=applyProduct;
+// v3.23.0: supply tolerance – lists "Upper" and "Lower"; the text field #tipTol is what goes into the report (drafts keep working)
+(() => {
+  const T=$('tipTol'), U=$('tolUp'), L=$('tolLo'), P=[5,6,10,12,15,20,25], W='__wait';
+  const opt=(s,sg)=>{ s.innerHTML='<option value="'+W+'">Select…</option><option value="0">None</option>'+P.map(p=>'<option value="'+p+'">'+sg+p+' %</option>').join(''); };
+  opt(U,'+'); opt(L,'−');
+  const parse=s=>{ s=String(s||'').replace(/,/g,'.').replace(/[–−—]/g,'-').trim(); if(!s) return null; if(/^(none|nil|no|n\/a|0\s*%?)$/i.test(s)) return [0,0];
+    let m=s.match(/(?:±|\+\s*\/?\s*-)\s*(\d+(?:\.\d+)?)/)||s.match(/^(\d+(?:\.\d+)?)\s*%/); if(m) return [+m[1],+m[1]];
+    const u=s.match(/\+\s*(\d+(?:\.\d+)?)/), l=s.match(/-\s*(\d+(?:\.\d+)?)/); return u||l ? [u?+u[1]:0,l?+l[1]:0] : null; };
+  const put=(s,v,sg)=>{ if(v!==W && !Array.from(s.options).some(o=>o.value===String(v))) s.add(new Option(sg+v+' %',String(v))); s.value=String(v); };
+  const D0=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'), get=()=>D0.get.call(T);
+  const show=()=>{ const r=parse(get()); put(U,r?r[0]:W,'+'); put(L,r?r[1]:W,'−');
+    const c3=$('tipCls').value==='Class III', n=$('tolNote'); n.className='status'; n.textContent='';
+    if(get().trim() && !r) { n.className='status warn'; n.textContent='Write "None" or e.g. +10%/-10%.'; }
+    else if(r && c3) n.textContent=r[0]||r[1] ? 'The tests use this tolerance.' : 'No tolerance: input test, temperature rise and all other tables use the rated voltage only.';
+    else if(r && $('tipCls').value && (r[0]<10||r[1]<10) && !/batter/i.test($('tipSupply').value)) { n.className='status warn'; n.textContent='For AC mains the standard needs at least +10 % / −10 % (B.2.3); the mains tests still use ±10 %.'; } };
+  const set=v=>{ D0.set.call(T,v); show(); };
+  Object.defineProperty(T,'value',{configurable:true,get,set});   // a value set by a draft, a copy or "Reset" also moves the lists
+  const pick=e=>{ if(e.target.value===W) { show(); return; } const o=e.target===U?L:U; if(o.value===W) o.value=e.target.value==='0'||$('tipCls').value==='Class III'?'0':e.target.value;
+    const u=U.value, l=L.value; set(u==='0'&&l==='0'?'None':'+'+u+'%/-'+l+'%'); T.dispatchEvent(new Event('input',{bubbles:true})); T.dispatchEvent(new Event('change',{bubbles:true})); };
+  U.onchange=pick; L.onchange=pick; T.addEventListener('input',show);
+  let was=$('tipCls').value;
+  window.tolClass=()=>{ const c=$('tipCls').value; if(c!==was) { if(c==='Class III') set('None'); else if(was==='Class III' && /^none$/i.test(get().trim())) set(''); was=c; } show(); };
+  $('tipCls').addEventListener('change',window.tolClass); $('tipSupply').addEventListener('change',show); show();
+})();
 $('tipCls').onchange=()=>{ GROUPS.forEach(syncNone); };   // v3.2.5: the class no longer fills supply / connection fields by itself
 ['ftBattery','ftListen'].forEach(id=>$(id).addEventListener('change',applyFeatureVis));
 function readTip(){
@@ -796,7 +820,7 @@ async function pdfText(file){
 function ratingFromInput(s){
   const o={}; if(!s) return o;
   // v3.0: "110-240VAC", "110V-240V", "110 – 240 V~", "230V~" and "50/60Hz" are read as marked (110 stays 110)
-  let m=s.match(/(\d{2,3})\s*V?\s*(?:-|–|~|to)\s*(\d{2,3})\s*V/i); if(m) o.inV=m[1]+'-'+m[2]+' V'; else if((m=s.match(/(\d{2,3})\s*V(?:AC|~|\s*a\.?c)/i))) o.inV=m[1]+' V'; else if((m=s.match(/(\d{1,3}(?:\.\d+)?)\s*V(?![a-z])/i))) { o.inV=m[1]+' V'; if(/⎓|\bDC\b|d\.c\./i.test(s)) o.inHz='--'; }
+  let m=s.match(/(\d{2,3})\s*V?\s*(?:-|–|~|to)\s*(\d{2,3})\s*V/i); if(m) o.inV=m[1]+'-'+m[2]+' V'; else if((m=s.match(/(\d{2,3})\s*V(?:AC|~|\s*a\.?c)/i))) o.inV=m[1]+' V'; else if((m=s.match(/(\d{1,3}(?:\.\d+)?)\s*V(?:DC)?(?![a-z])/i))) { o.inV=m[1]+' V'; if(/⎓|DC\b|d\.c\./i.test(s)) o.inHz='--'; }
   m=s.match(/(\d{2})\s*(?:Hz)?\s*(?:-|–|\/)\s*(\d{2})\s*Hz/i); if(m) o.inHz=m[1]+'/'+m[2]+' Hz'; else if((m=s.match(/(\d{2})\s*Hz/i))) o.inHz=m[1]+' Hz';
   // current: "5A", "1.5 A", "500mA" (→ 0.5 A); power "60W", "1.2 kW" – read from the INPUT part only
   m=s.match(/(\d+(?:\.\d+)?)\s*(m?)A(?![a-z])/i); if(m) o.inI=String(m[2]?+(parseFloat(m[1])/1000).toFixed(3):parseFloat(m[1]));
@@ -2381,6 +2405,9 @@ window.GCLZip = window.GCLZip || {
     if (window.GCL_LH_ON) D.useLetterhead = true;
     if (q('ptype').value !== 'adapter' && q('tipCls').value !== 'Class III' && (!(parseFloat(v('ipsV')) > 0) || !(parseFloat(v('ipsI')) > 0))) { st.className = 'status warn'; st.textContent = 'Missing: secondary circuit voltage and current (section 4 → Internal power supply / secondary circuit). They are needed so that the example values of the PIS, ES / PS and input tables fit your product.'; const ib = q('ipsV').closest('.subbox') || q('ipsV').closest('div'); ib.classList.add('miss'); ib.scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; } // v3.9.0: secondary circuit is required
       if (q('tipCls').value !== 'Class III' && !v('inV')) { st.className = 'status warn'; st.textContent = 'Missing: rated voltage (section 4) – type it as marked, e.g. 110-240 V (read from the test request with "Read test request").'; q('inV').closest('div').classList.add('miss'); q('inV').scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; }
+    // v3.23.0: the rated voltage must be one of the voltages of the rated input as marked (an old value once stayed in the form: 3 V for a 5 V product)
+    { const ns = s => (String(s || '').replace(/,/g, '.').match(/\d+(?:\.\d+)?/g) || []).map(Number), a = ns(v('inV')), b = ns(v('inputText')), bad = b.length ? a.filter(x => b.indexOf(x) < 0) : [];
+      if (bad.length) { st.className = 'status warn'; st.textContent = 'Rated voltage "' + v('inV') + '" does not match the rated input as marked ("' + v('inputText') + '"). Correct one of them (section 4).'; q('inV').closest('div').classList.add('miss'); q('inV').scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; } }
     if (D.brandMode === 'logo' && !q('fLogo').files[0]) { st.className = 'status warn'; st.textContent = 'Trademark: choose the logo image (or select "Word mark").'; q('logoBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; }
     { const bad = V3.getTx().filter(t => t.mode !== 'example' && !(String(t.pri).trim() && String(t.sec).trim())); if (bad.length) { st.className = 'status warn'; st.textContent = 'Transformer ' + bad.map(t => t.name).join(', ') + ': enter the primary and the secondary pins (or choose Example mode).'; q('txBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; } }
     return r;
@@ -3356,7 +3383,7 @@ var STD62 = (function () {
         p.ft.length ? 'features: ' + p.ft.map(k => FT_NAMES[k]).join(', ') : 'no special features', p.ports ? 'ports: ' + p.ports : ''].filter(Boolean).join(' · ') +
         '<br><button type="button" class="secondary small" id="btnTyp">Fill typical values – I will check each one</button>';
       q('btnTyp').onclick = () => {
-        if (p.cls) { q('tipCls').value = p.cls; markSugg(q('tipCls')); }
+        if (p.cls) { q('tipCls').value = p.cls; markSugg(q('tipCls')); if (window.tolClass) tolClass(); }
         Object.keys(MOB_IDS).forEach(k => q(MOB_IDS[k]).checked = p.mob.includes(k)); markSugg(q('mbMov'));
         setConnFor(p.cls || 'Class I', p.sup); ['cnPlug', 'tipSupply', 'tipProt', 'tipPsys', 'tipOvc'].forEach(i => markSugg(q(i)));
         Object.keys(FT_IDS).forEach(k => q(FT_IDS[k]).checked = p.ft.includes(k)); if (p.ft.length) markSugg(q('ftAntenna'));
@@ -11039,7 +11066,7 @@ body.aasman-on main>.hero>.ttl{background:color-mix(in srgb,var(--card) 84%,tran
     ptype: ['Report kis type ki, {n}?', 'Product chunoge to ye aksar khud aa jata hai. Bas check kar lo.', 'Type ke hisaab se hi clauses aur tables khulte hain.', 'Adapter ki report mein HDMI dhoondte reh jaoge.', 'Check the report type. Clauses and tables depend on it.', 'You will look for HDMI in an adapter report.'],
     tipCls: ['{n}, earth hai ya bina earth ke jeena hai?', 'Earth par bharosa hai to Class I. Double ya reinforced insulation hai to Class II. Sirf ES1 supply (jaise 12 V) to Class III.', 'Isi se earthing aur insulation ke tests tay hote hain.', 'Report us product ka earth dhoondhti rahegi jismein earth hai hi nahi. Bechari.', 'Class I relies on earth, Class II on double or reinforced insulation, Class III runs only from ES1. It decides the earthing and insulation tests.', 'The report searches for an earth wire that was never there.'],
     tipSupply: ['Bijli kahan se aati hai, {n}?', 'AC mains, adapter wala DC, ya battery: jaisa product hai waisa likho.', 'Mains se chale ya ES1 se, poora insulation ka khel isi par hai.', 'Product chalega, par report sochti rahegi kaise.', 'AC mains, external supply or battery. The insulation tests depend on it.', 'It runs, and the report wonders how.'],
-    tipTol: ['Voltage kitna upar-neeche hoga, {n}?', 'Supply tolerance, aam taur par +10%/-10%.', 'Tests sabse kharaab voltage par hote hain, jaise 240 V ka 264 V.', 'Test seedhe 240 par, aur gaon ki line 264 par hans rahi hogi.', 'Usually +10%/-10%. The tests use the worst voltage.', 'You test at 240 V and the village line laughs at 264 V.'],
+    tipTol: ['Voltage kitna upar-neeche hoga, {n}?', 'Supply tolerance: AC mains par +10%/-10%, Class III mein None (agar maker ne kuchh nahi bataya).', 'Tests sabse kharaab voltage par hote hain, jaise 240 V ka 264 V.', 'Test seedhe 240 par, aur gaon ki line 264 par hans rahi hogi.', 'AC mains: +10%/-10%. Class III: None, unless the maker declares one. The tests use the worst voltage.', 'You test at 240 V and the village line laughs at 264 V.'],
     tipProt: ['Ghar ka MCB kitne ka, {n}?', 'Protective device ki current rating. India ke liye aksar 16 A.', 'Earthing aur fault tests isi current ko maante hain.', 'Fault hoga to MCB poochhega "main kab girun?"', 'Rating of the protective device, usually 16 A in India. Used for earthing and fault tests.', 'The breaker asks "when do I trip?"'],
     tipOvc: ['Bijli ke jhatke kitne bade, {n}?', 'Overvoltage category. Plug wale product mein aksar OVC II.', 'Mains par 230 V aur OVC II ho to transient 2500 V peak, aur clearance usi se nikalta hai.', 'Aasmaani bijli aayegi aur clearance table bolegi "mujhe to bataya hi nahi".', 'Usually OVC II for plug-in products. It sets the transient voltage for clearances.', 'Lightning comes and the clearance table was never told.'],
     tipSpecial: ['Koi khaas jagah lagega, {n}?', 'Special jagah ho to likho, nahi to N/A.', 'Khaas jagah ke liye alag requirement lag sakti hai.', 'Reviewer sochega ye bathroom mein tangne wala TV hai.', 'Write it, or N/A.', 'The reviewer imagines a TV in the shower.'],
