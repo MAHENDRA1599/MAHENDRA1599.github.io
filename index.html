@@ -10037,6 +10037,9 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 .rp-fx.off{opacity:.55}.rp-fx .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rp-fx code{background:#eef3f9;padding:1px 5px;border-radius:4px;font-size:12px}
 .rp-fx del{color:#b3261e;background:#fdecea;padding:1px 4px;border-radius:4px}.rp-fx textarea{width:100%;min-height:34px;font-size:13px;margin-top:4px}
 .rp-pill{font-size:11px;padding:1px 7px;border-radius:9px;background:#e6edf5;color:#234}.rp-pill.statement,.rp-pill.typo{background:#e3f2e8;color:#14532d}.rp-pill.verdict,.rp-pill.reading{background:#fff1d6;color:#7a4b00}.rp-pill.note{background:#eee;color:#444}
+.rp-open{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#b3261e;color:#fff;border-radius:8px;padding:12px 14px;margin:10px 0;font-size:16px;box-shadow:0 0 0 4px #f9d3cf}.rp-obar,#rpAi{scroll-margin-top:90px}.rp-open.ok{background:#14713a;box-shadow:0 0 0 4px #cdebd8}.rp-open button{background:#fff;color:#b3261e;border:0}
+.rp-fx.open{border-color:#b3261e;border-left-width:5px}.rp-pill.imp{background:#b3261e;color:#fff}
+.rp-pv{overflow-x:auto;border:1px dashed #9db4cd;border-radius:6px;background:#fff;padding:6px;margin-top:3px;max-width:100%}.rp-pv table{border-collapse:collapse;width:100%;font:12px/1.35 Arial,sans-serif;color:#111}.rp-pv td,.rp-pv th{border:1px solid #555;padding:3px 5px;text-align:left;vertical-align:top}.rp-pv th{background:#eee}.rp-pv tr:not(.me) td{color:#666}.rp-pv .me td{background:#fffdf2}.rp-pv p{margin:3px 0;font:12px/1.4 Arial,sans-serif;color:#666}.rp-pv p.me{color:#111}.rp-pv ins{background:#c9f2d5;color:#0b4d22;text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px}.rp-pv mark{background:#ffe27a}
 .rp-log{white-space:pre-wrap;font-size:12px;background:#0f1b2a;color:#d7e3f1;border-radius:8px;padding:8px 10px;max-height:260px;overflow:auto}
 .rp-rules table{width:100%;border-collapse:collapse;font-size:12.5px}.rp-rules td,.rp-rules th{border-bottom:1px solid #e3e9f1;padding:4px 6px;text-align:left;vertical-align:top}
 </style>
@@ -10193,7 +10196,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const w = document.createElement('div'); w.id = 'rpAi'; w.className = 'rp-ai';
     w.innerHTML = '<h3>⬇ Download the report</h3><div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="secondary" id="rpDlNow">⬇ Download now</button>'
       + '<button type="button" id="rpCcGo">🧑‍💻 AI corrected report (Claude session, no credits)</button><span class="status" id="rpAiSt"></span></div>'
-      + '<p class="hint" style="margin:6px 0 0">AI corrected report: a Claude session reads the whole report (a few minutes – you can keep working). Then the list of mistakes appears here: the sure text corrections are already ticked, readings and verdicts you check and tick yourself. Download the corrected report at once. Every correction is also shown to the admin, who finds the cause so it does not come again.</p>'
+      + '<p class="hint" style="margin:6px 0 0">AI corrected report: a Claude session reads the whole report (a few minutes – you can keep working). Then the list of mistakes appears here: the sure text corrections are already ticked, readings and verdicts you check and tick yourself, and under every point you see how this place looks in the report. Download the corrected report at once. Every correction is also shown to the admin, who finds the cause so it does not come again.</p>'
       + '<div id="rpAiList"></div><details id="rpAiLogBox" hidden open><summary class="hint" style="cursor:pointer;margin:6px 0">AI log</summary><pre class="rp-log" id="rpAiLog"></pre></details>';
     box.appendChild(w); askBox(box);
     $$('rpDlNow').onclick = () => { dl(AI.blob || AI.b64, AI.name); ast('Downloaded: ' + AI.name, 'ok'); };
@@ -10205,7 +10208,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   function askBox(box) {
     let h = $$('rpAskHost'); if (!h) { h = document.createElement('div'); h.id = 'rpAskHost'; h.style.minHeight = '2px'; } box.appendChild(h); if (!window.RCKASK || !RCKASK.gen) return;
     RCKASK.gen(AI.name.replace(/\.docx$/i, ''), () => ({ b64: AI.cur || AI.b64, name: AI.name.replace(/\.docx$/i, ''), fileName: AI.name, inputs: info(AI.D), facts: AI.D ? RCKASK.facts(AI.D) : null, product: AI.D ? AI.D.pname || AI.D.testItem || '' : '',
-      issues: AI.fixes.map((f, i) => ({ no: i + 1, sev: f.kind === 'note' ? 'warn' : 'err', where: f.ref + (f.clause ? ' · clause ' + f.clause : ''), t: 'Written: ' + f.find, d: f.kind === 'note' ? '' : 'Should be: ' + f.replace + (f.ok ? ' (corrected)' : ''), why: f.reason })) }));
+      issues: AI.fixes.map((f, i) => ({ no: i + 1, sev: same(f) ? 'warn' : 'err', where: f.ref + (f.clause ? ' · clause ' + f.clause : ''), t: 'Written: ' + f.find, d: same(f) ? '' : 'Should be: ' + f.replace + (f.ok ? ' (corrected)' : ''), why: f.reason })) }));
     if (!askSeen && window.IntersectionObserver) { askSeen = new IntersectionObserver(L => { if (L.some(x => x.isIntersecting)) RCKASK.place('rp'); }); askSeen.observe(h); }   // back from Report check / Instruction check
   }
   const alog = t => { const b = $$('rpAiLogBox'), l = $$('rpAiLog'); if (!l) return; b.hidden = false; l.textContent += '[' + new Date().toLocaleTimeString() + '] ' + t + '\n'; l.scrollTop = 1e9; };
@@ -10248,11 +10251,12 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       const rp = $$('resultPanel'); if (rp && rp.offsetParent === null) { rp.hidden = false; rp.style.display = 'block'; }
       if (other) AI.D = null; if (!$$('rpAi')) aiBox(); else if (other) askBox($$('resultPanel'));
       const apply = j.mode === 'apply'; // v3.9.8: special instructions → every change is ticked and made at once
-      AI.fixes = (j.result.fixes || []).map(f => Object.assign({}, f, { on: !!(f.found && (apply ? f.kind !== 'note' : /^(statement|typo)$/.test(f.kind) && f.confidence === 'high')), ok: false }));
+      AI.fixes = (j.result.fixes || []).map(f => Object.assign({}, f, { on: !!(f.found && (apply ? f.kind !== 'note' : /^(statement|typo)$/.test(f.kind) && f.confidence === 'high')), ok: false, own: !apply && String(f.find) === String(f.replace), imp: !apply && (typeof f.imp === 'boolean' ? f.imp : f.confidence === 'high') }));
+      AI.fixes.sort((a, b) => (b.imp ? 1 : 0) - (a.imp ? 1 : 0)); AI.applyMode = apply; window.RP_PV = PV; AI.sum = apply ? '' : String(j.result.summary || ''); AI.nx = undefined;   // important points first
       AI.done = true; CC.id = id;
       if (apply) { alog('Special instructions (job ' + id + '): ' + AI.fixes.length + ' change(s)' + (j.result.summary ? ' – ' + j.result.summary : '')); ast(AI.fixes.length ? 'Special instructions: ' + AI.fixes.filter(f => f.on).length + ' change(s) made in the final report. Untick any you do not want, then download.' : 'The Claude session found nothing to change for your instructions.', 'ok'); ccSess(j.session); drawFixes(); if (AI.fixes.some(f => f.on)) applySoon(); ccList(); if ($$('rpAi')) $$('rpAi').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       alog('Claude session result (job ' + id + '): ' + AI.fixes.length + ' finding(s)' + (j.result.summary ? ' – ' + j.result.summary : '') + (j.code ? ' · a code fix was sent to the admin' : ''));
-      ast(AI.fixes.length ? 'Claude session: ' + AI.fixes.length + ' finding(s). ' + AI.fixes.filter(f => f.on).length + ' sure text correction(s) are ticked; check the others (readings, verdicts) and tick what is right. Then download.' : 'The Claude session found no mistakes – the report is ready.', 'ok');
+      ast(AI.fixes.length ? 'Claude session: ' + AI.fixes.length + ' finding(s). ' + AI.fixes.filter(f => f.on).length + ' sure text correction(s) are ticked; go through the others: tick what is right, write the correct text where only you know it. Then download.' : 'The Claude session found no mistakes – the report is ready.', 'ok');
       ccSess(j.session); drawFixes(); if (AI.fixes.some(f => f.on)) applySoon(); ccList();
       if ($$('rpAi')) $$('rpAi').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { alertBoxRp('Result not loaded: ' + err(e)); }
@@ -10270,34 +10274,102 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     clearTimeout(CC.lt); if (run) CC.lt = setTimeout(ccList, 60000);
   }
   (async () => { for (let i = 0; i < 400; i++) { if (typeof TOKEN !== 'undefined' && TOKEN && typeof ME !== 'undefined' && ME) break; await new Promise(r => setTimeout(r, 1500)); } try { ccList(); } catch (e) { } })();
+  // ---- v3.24.0: every point is a correction point (also the former notes), "n important points are still open", and the place in the report as it will look
+  const same = f => String(f.replace === undefined ? '' : f.replace) === String(f.find), isOpen = f => f.imp && !f.okay && !(f.on && !same(f));
+  const PV = { b64: '', by: null, list: null };
+  async function pvLoad() {   // reads word/document.xml of the report in the browser; same addresses as rpUnits_ on the server (P1 …, T1.R1 …)
+    const src = AI.b64; if (!src || PV.b64 === src) return; PV.b64 = src; PV.by = PV.list = null;
+    try {
+      const u = b64ToU8(src), d = new DataView(u.buffer, u.byteOffset, u.byteLength); let e = u.length - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) return;
+      let p = d.getUint32(e + 16, true), xml = null;
+      for (let n = d.getUint16(e + 10, true); n > 0; n--) {
+        const m = d.getUint16(p + 10, true), cs = d.getUint32(p + 20, true), nl = d.getUint16(p + 28, true), xl = d.getUint16(p + 30, true), cl = d.getUint16(p + 32, true), lo = d.getUint32(p + 42, true);
+        if (new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl)) === 'word/document.xml') {
+          const st = lo + 30 + d.getUint16(lo + 26, true) + d.getUint16(lo + 28, true), raw = u.slice(st, st + cs);
+          xml = m === 0 ? new TextDecoder().decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); break;
+        }
+        p += 46 + nl + xl + cl;
+      }
+      if (!xml) return;
+      const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', doc = new DOMParser().parseFromString(xml, 'application/xml'), by = {}, list = []; let pn = 0, tn = 0;
+      const kids = n => Array.from(n.childNodes).filter(c => c.nodeType === 1 && c.namespaceURI === W), pt = x => Array.from(x.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join('');
+      const add = x => { by[x.ref] = x; x.i = list.length; list.push(x); };
+      const walk = L => L.forEach(c => {
+        if (c.localName === 'p') add({ ref: 'P' + (++pn), cells: [[pt(c)]] });
+        else if (c.localName === 'tbl') { const t = ++tn; kids(c).filter(x => x.localName === 'tr').forEach((tr, ri) => {
+          const cells = [], span = []; kids(tr).filter(x => x.localName === 'tc').forEach(tc => { const ps = []; kids(tc).forEach(k => { if (k.localName === 'p') ps.push(pt(k)); else if (k.localName === 'tbl' || k.localName === 'sdt') walk([k]); }); cells.push(ps); const g = tc.getElementsByTagNameNS(W, 'gridSpan')[0]; span.push(g ? +g.getAttributeNS(W, 'val') || 1 : 1); });
+          add({ ref: 'T' + t + '.R' + (ri + 1), t, r: ri + 1, cells, span }); }); }
+        else if (c.localName === 'sdt' || c.localName === 'sdtContent') walk(kids(c));
+      });
+      walk(kids(doc.getElementsByTagNameNS(W, 'body')[0]));
+      if (AI.b64 !== src) return; PV.by = by; PV.list = list; document.querySelectorAll('#rpAiList [data-pv]').forEach(x => { x.innerHTML = pvHtml(AI.fixes[x.dataset.pv]); });
+    } catch (e) { /* no picture of the place – everything else works */ }
+  }
+  const pvAt = (cells, find) => {   // same search as rpFindP_ on the server
+    const ft = find.trim(); let hit = null;
+    for (let c = 0; c < cells.length; c++) for (let k = 0; k < cells[c].length; k++) { const t = cells[c][k]; if (t.trim() === ft) return [c, k]; if (!hit && find.length >= 4 && t.indexOf(find) >= 0) hit = [c, k]; }
+    if (!hit && find.length < 4) { const re = new RegExp('(^|[^A-Za-z0-9])' + find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^A-Za-z0-9])'); for (let c = cells.length - 1; c >= 0; c--) for (let k = 0; k < cells[c].length; k++) if (re.test(cells[c][k])) return [c, k]; }
+    return hit;
+  };
+  function pvHtml(f) {
+    if (!PV.by || !f) return ''; const u = PV.by[f.ref]; if (!u) return '';
+    const cellsOf = x => {
+      const cs = x.cells.map(ps => ps.slice()), put = (g, me) => { const a = pvAt(cs, String(g.find)); if (!a) return; const t = cs[a[0]][a[1]], i = t.indexOf(g.find), n = String(g.replace === undefined ? '' : g.replace); if (i < 0) return;
+        cs[a[0]][a[1]] = t.slice(0, i) + (me ? (same(g) ? '\u0005' + g.find + '\u0006' : '\u0001' + g.find + '\u0002\u0003' + n + '\u0004') : n) + t.slice(i + g.find.length); };
+      AI.fixes.forEach(g => { if (g !== f && g.on && g.found && !same(g) && g.ref === x.ref) put(g, false); }); if (x === u) put(f, true); return cs;
+    };
+    const show = ps => { let t = ps.filter(s => s.trim()).join('\n'); const m = t.search(/[\u0001\u0005]/); if (t.length > 420) { const a = Math.max(0, (m < 0 ? 0 : m) - 150); t = (a ? '… ' : '') + t.slice(a, a + 420 + (m < 0 ? 0 : String(f.find).length + String(f.replace || '').length)) + ' …'; }
+      return E(t).replace(/\n/g, '<br>').replace(/\u0001([^\u0002]*)\u0002/g, '<del>$1</del> ').replace(/\u0003([^\u0004]*)\u0004/g, '<ins>$1</ins>').replace(/\u0005([^\u0006]*)\u0006/g, '<mark>$1</mark>'); };
+    let body;
+    if (u.t) {
+      const T = PV.list.filter(x => x.t === u.t), at = T.indexOf(u), head = T.slice(0, at).filter(x => x.cells.length > 4 && x.r <= 4).sort((a, b) => b.cells.length - a.cells.length || a.r - b.r)[0], rows = T.slice(Math.max(0, at - 1), at + 2); if (head && rows.indexOf(head) < 0) rows.unshift(head);
+      const H = head && head !== u && head.cells.length >= u.cells.length ? head : null;
+      body = '<table>' + rows.map(x => '<tr' + (x === u ? ' class="me"' : '') + '>' + cellsOf(x).map((c, i) => (x === H ? '<th' : '<td') + (x.span[i] > 1 ? ' colspan="' + x.span[i] + '"' : '') + '>' + (show(c) || '&nbsp;') + (x === H ? '</th>' : '</td>')).join('') + '</tr>').join('') + '</table>';
+    } else body = PV.list.slice(Math.max(0, u.i - 1), u.i + 2).filter(x => !x.t && (x === u || x.cells[0][0].trim())).map(x => '<p' + (x === u ? ' class="me"' : '') + '>' + show(cellsOf(x)[0]) + '</p>').join('');
+    return '<small>' + (same(f) ? '📄 This place in the report (the marked text has to be corrected):' : f.on ? '📄 This is how it looks in the corrected report:' : '📄 This is how it will look when you tick it:') + '</small><div class="rp-pv">' + body + '</div>';
+  }
+  function openBar() {
+    const n = AI.fixes.filter(isOpen).length, t = AI.fixes.filter(f => f.imp).length, h = !AI.done || AI.applyMode || !t ? '' : n
+      ? '<div class="rp-open"><b>⚠ ' + n + ' important point' + (n > 1 ? 's are' : ' is') + ' still open. Correct ' + (n > 1 ? 'them' : 'it') + ' before you issue this report.</b><button type="button" class="small" data-nx="1">Show the next one ↓</button></div>'
+      : '<div class="rp-open ok"><b>✔ All ' + t + ' important points are done.</b></div>';
+    document.querySelectorAll('#rpAiList .rp-obar').forEach(x => { x.innerHTML = h; const b = x.querySelector('[data-nx]'); if (b) b.onclick = () => {
+      const o = AI.fixes.map((f, i) => isOpen(f) ? i : -1).filter(i => i >= 0), i = o.find(k => k > (AI.nx === undefined ? -1 : AI.nx)); AI.nx = i === undefined ? o[0] : i;
+      const c = document.querySelector('#rpAiList [data-pt="' + AI.nx + '"]'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); const a = c.querySelector('textarea'); if (a) a.focus({ preventScroll: true }); } }; });
+  }
   function drawFixes() {
     const box = $$('rpAiList'); if (!box) return;
-    const n = AI.fixes.filter(f => f.on).length;
-    box.innerHTML = (AI.fixes.length ? '<div class="row" style="margin-top:8px"><button type="button" class="secondary small" id="rpAll">Tick all</button><button type="button" class="secondary small" id="rpNone">Untick all</button></div>' : '')
-      + AI.fixes.map((f, i) => '<div class="rp-fx' + (f.found ? '' : ' off') + '"><div class="hd">'
-        + (f.kind === 'note' || !f.found ? '<span>ℹ️</span>' : '<label><input type="checkbox" data-fo="' + i + '"' + (f.on ? ' checked' : '') + '> <b>Autocorrect</b></label>')
-        + '<code>' + E(f.ref) + '</code><span class="rp-pill ' + E(f.kind) + '">' + E(f.kind) + '</span><span class="rp-pill">' + E(f.confidence) + '</span>' + (f.clause ? '<span class="rp-pill">cl. ' + E(f.clause) + '</span>' : '') + (f.on && f.ok ? '<span class="rp-pill statement">✔ corrected</span>' : '') + '</div>'
-        + '<div style="margin-top:4px">' + E(f.reason) + '</div><div style="margin-top:4px"><del>' + E(f.find) + '</del></div>'
-        + (f.kind === 'note' ? '' : '<textarea data-fr="' + i + '"' + (f.found ? '' : ' disabled') + '>' + E(f.replace) + '</textarea>')
-        + (f.found ? '' : '<small style="color:#b3261e">The exact text was not found in the report – it cannot be corrected automatically.</small>') + '</div>').join('')
-      + (AI.done ? '<div class="row"><button type="button" id="rpDlAi">⬇ Download the AI checked report' + (n ? ' (' + n + ' correction' + (n > 1 ? 's' : '') + ')' : '') + '</button><span class="status" id="rpApSt"></span></div>' : '');
-    box.querySelectorAll('[data-fo]').forEach(c => c.onchange = () => { AI.fixes[c.dataset.fo].on = c.checked; applySoon(); });
-    box.querySelectorAll('[data-fr]').forEach(t => t.oninput = () => { AI.fixes[t.dataset.fr].replace = t.value; if (AI.fixes[t.dataset.fr].on) applySoon(); });
-    if ($$('rpAll')) $$('rpAll').onclick = () => { AI.fixes.forEach(f => { if (f.found && f.kind !== 'note') f.on = true; }); drawFixes(); applySoon(); };
+    const n = AI.fixes.filter(f => f.on).length, ac = document.activeElement, keep = ac && box.contains(ac) && ac.dataset.fr !== undefined ? [ac.dataset.fr, ac.selectionStart, ac.selectionEnd] : null, bar = '<div class="rp-obar"></div>';
+    box.innerHTML = (AI.fixes.length ? bar + (AI.sum ? '<details style="margin:6px 0"><summary class="hint" style="cursor:pointer">🤖 What the AI says about the whole report</summary><div style="font-size:13px;white-space:pre-wrap;padding:6px 2px">' + E(AI.sum) + '</div></details>' : '') + '<div class="row" style="margin-top:8px"><button type="button" class="secondary small" id="rpAll">Tick all</button><button type="button" class="secondary small" id="rpNone">Untick all</button></div>' : '')
+      + AI.fixes.map((f, i) => { const own = f.own && f.found; return '<div class="rp-fx' + (f.found ? '' : ' off') + (isOpen(f) ? ' open' : '') + '" data-pt="' + i + '"><div class="hd"><b>' + (i + 1) + '.</b>'
+        + (f.found ? '<label><input type="checkbox" data-fo="' + i + '"' + (f.on ? ' checked' : '') + '> <b>' + (own ? 'Correct with my text' : 'Autocorrect') + '</b></label>' : '<span>ℹ️</span>')
+        + '<code>' + E(f.ref) + '</code><span class="rp-pill ' + E(f.kind) + '">' + (own ? '✋ you write the correct text' : E(f.kind)) + '</span>' + (f.imp ? '<span class="rp-pill imp">important</span>' : '') + '<span class="rp-pill">' + E(f.confidence) + '</span>' + (f.clause ? '<span class="rp-pill">cl. ' + E(f.clause) + '</span>' : '') + (f.on && f.ok ? '<span class="rp-pill statement">✔ corrected</span>' : '') + '</div>'
+        + '<div style="margin-top:4px">' + E(f.reason) + '</div>' + (f.should ? '<div style="margin-top:4px"><b>To do:</b> ' + E(f.should) + '</div>' : '') + '<div style="margin-top:4px"><del>' + E(f.find) + '</del></div>'
+        + (own ? '<small>Write the correct text here. A reading only from your test record, never a guess.</small>' : '')
+        + '<textarea data-fr="' + i + '"' + (f.found ? '' : ' disabled') + '>' + E(f.replace) + '</textarea>'
+        + (f.found ? '<div data-pv="' + i + '">' + pvHtml(f) + '</div>' : '<small style="color:#b3261e">The exact text was not found in the report – it cannot be corrected automatically. Correct it in Word.</small>')
+        + (AI.applyMode ? '' : '<label style="display:inline-block;margin-top:5px;font-weight:400"><input type="checkbox" data-fk="' + i + '"' + (f.okay ? ' checked' : '') + '> ' + (f.found ? 'I checked it – it is right as it is' : 'I will correct it in Word') + '</label>') + '</div>'; }).join('')
+      + (AI.done ? bar + '<div class="row"><button type="button" id="rpDlAi">⬇ Download the AI checked report' + (n ? ' (' + n + ' correction' + (n > 1 ? 's' : '') + ')' : '') + '</button><span class="status" id="rpApSt"></span></div>' : '');
+    const card = i => box.querySelector('[data-pt="' + i + '"]'), upd = i => { const f = AI.fixes[i], c = card(i); c.classList.toggle('open', isOpen(f)); const k = c.querySelector('[data-fo]'); if (k) k.checked = f.on; const v = c.querySelector('[data-pv]'); if (v) v.innerHTML = pvHtml(f); openBar(); };
+    box.querySelectorAll('[data-fo]').forEach(c => c.onchange = () => { const i = +c.dataset.fo, f = AI.fixes[i]; if (c.checked && same(f)) { c.checked = false; ast('Point ' + (i + 1) + ': write the correct text first, then it is ticked by itself.', 'warn'); card(i).querySelector('textarea').focus(); return; } f.on = c.checked; if (f.on) f.okay = false; upd(i); applySoon(); });
+    box.querySelectorAll('[data-fr]').forEach(t => t.oninput = () => { const i = +t.dataset.fr, f = AI.fixes[i], was = f.on; f.replace = t.value; if (f.own) { f.on = !same(f); if (f.on) { f.okay = false; const k = card(i).querySelector('[data-fk]'); if (k) k.checked = false; } } else if (same(f)) f.on = false; upd(i); if (f.on || was) applySoon(); });
+    box.querySelectorAll('[data-fk]').forEach(c => c.onchange = () => { const i = +c.dataset.fk, f = AI.fixes[i], was = f.on; f.okay = c.checked; if (f.okay) f.on = false; upd(i); if (was && !f.on) applySoon(); });
+    if ($$('rpAll')) $$('rpAll').onclick = () => { AI.fixes.forEach(f => { if (f.found && !same(f)) { f.on = true; f.okay = false; } }); drawFixes(); applySoon(); };
     if ($$('rpNone')) $$('rpNone').onclick = () => { AI.fixes.forEach(f => f.on = false); drawFixes(); applySoon(); };
     if ($$('rpDlAi')) $$('rpDlAi').onclick = aiDownload;
+    openBar(); pvLoad();
+    if (keep) { const a = box.querySelector('[data-fr="' + keep[0] + '"]'); if (a) { a.focus({ preventScroll: true }); try { a.setSelectionRange(keep[1], keep[2]); } catch (e) { } } }
   }
   // a tick corrects the report at once (always from the original report, with all ticked corrections)
   let apT = 0, apBusy = null;
   const applySoon = () => { clearTimeout(apT); ast('Correcting…'); apT = setTimeout(() => { apBusy = aiApply(false); }, 700); };
   async function aiApply(final) {
-    const sel = AI.fixes.filter(f => f.on && f.found && f.kind !== 'note');
+    const sel = AI.fixes.filter(f => f.on && f.found && !same(f));
     if (!sel.length && !final) { AI.cur = ''; AI.fixes.forEach(f => f.ok = false); drawFixes(); ast('No correction ticked – the report is as generated.', 'ok'); return; }
     if (!sel.length) return null;
     try {
-      const r = await srv('apiAiFixApply', { b64: AI.b64, std: '62368', name: AI.name, rid: AI.rid, final: !!final, info: final ? info(AI.D) : '', fixes: sel.map(f => ({ ref: f.ref, find: f.find, replace: f.replace, kind: f.kind, reason: f.reason })) });
+      const r = await srv('apiAiFixApply', { b64: AI.b64, std: '62368', name: AI.name, rid: AI.rid, final: !!final, info: final ? info(AI.D) : '', fixes: sel.map(f => ({ ref: f.ref, find: f.find, replace: f.replace, kind: f.own ? 'reading' : f.kind, reason: f.reason })) });
       const okK = {}; (r.log || []).forEach(x => { if (x.ok) okK[x.find] = 1; });
-      AI.fixes.forEach(f => f.ok = !!(f.on && okK[f.find]));
+      const one = (r.log || []).length === sel.length; AI.fixes.forEach(f => { const k = sel.indexOf(f); f.ok = !!(f.on && k >= 0 && (one ? r.log[k].ok : okK[f.find])); });
       AI.cur = r.b64 || '';
       if (!final) { const bad = (r.log || []).filter(x => !x.ok); ast((r.log || []).filter(x => x.ok).length + ' correction(s) done in the report' + (bad.length ? ' – ' + bad.length + ' could not be applied (see log)' : '') + '.', bad.length ? 'warn' : 'ok'); bad.forEach(x => alog('✗ ' + x.ref + ': ' + x.msg)); drawFixes(); }
       return r;
@@ -10305,7 +10377,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   }
   async function aiDownload() {
     clearTimeout(apT); if (apBusy) await apBusy;
-    const sel = AI.fixes.filter(f => f.on && f.found && f.kind !== 'note'), s = $$('rpApSt');
+    const sel = AI.fixes.filter(f => f.on && f.found && !same(f)), s = $$('rpApSt');
     if (!sel.length) { dl(AI.blob || AI.b64, AI.name.replace(/\.docx$/i, '') + ' - AI checked.docx'); s.className = 'status ok'; s.textContent = 'Downloaded (no correction ticked).'; return; }
     $$('rpDlAi').disabled = true; s.className = 'status'; s.textContent = 'Preparing…';
     const r = await aiApply(true);
