@@ -4316,7 +4316,7 @@ window.GCLZip = window.GCLZip || {
   const STD = typeof PAGE_STD !== 'undefined' ? PAGE_STD : '62368';
   const RANK = { normal: 0, premium: 1, super: 2 }, NAMES = [['normal', 'Normal'], ['premium', 'Premium'], ['super', 'Super premium']];
   const STDS = [['62368', 'IS/IEC 62368-1'], ['13252', 'IS 13252'], ['4250', 'IS 4250'], ['302', 'IS 302 (Part 1)'], ['695210', 'IS/IEC 60695-2-10', 1], ['695211', 'IS/IEC 60695-2-11', 1], ['2824', 'IS 2824 (IEC 60112)', 1]];
-  const ACT = [['dash', 'My progress'], ['course', 'Course'], ['tests', 'Test guide'], ['equip', 'Equipment'], ['audit', 'Audit kit'], ['exam', 'Exam'], ['verify', 'Verify']];
+  const ACT = [['dash', 'My progress'], ['course', 'Course'], ['tests', 'Test guide'], ['ask', 'Ask'], ['equip', 'Equipment'], ['audit', 'Audit kit'], ['exam', 'Exam'], ['verify', 'Verify']];
   const ALL = () => { const o = []; STDS.forEach(s => { if (!s[2]) o.push(['tool.' + s[0], 'Report tool – ' + s[1]]); o.push(['acad.' + s[0], 'Learning Academy – ' + s[1]]); ACT.forEach(a => o.push(['acad.' + s[0] + '.' + a[0], 'Academy ' + s[1] + ' – ' + a[1]])); }); return o.concat([['tool.client', 'Test according to Client'], ['rck', 'Report check'], ['org', 'Organisations'], ['community', 'Community'], ['lms', 'Lab Management System'], ['assets', 'My assets'], ['advisor', 'Test advisor'], ['news', 'Compliance news']]); };
   let D = null, BUSY = false;
   const allowed = k => { if (!D || D.admin) return true; return RANK[D.pages[k] || 'normal'] <= RANK[D.tier || 'normal']; };
