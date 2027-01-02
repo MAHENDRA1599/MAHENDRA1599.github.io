@@ -1978,7 +1978,9 @@ restore();
 .ac-mytest{margin:14px 0 0;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--field)}.ac-mytest h4{margin:0 0 8px}
 .ac-mtrow{padding:8px 0;border-top:1px solid var(--line)}.ac-mtrow:first-of-type{border-top:0}.ac-mtn{font-size:13.5px}
 .ac-mtm{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:6px 0 0;font-size:13px}.ac-mtm>span:nth-child(2){flex:1 1 220px}
-.ac-q{margin-top:16px}.ac-q h3{margin:0 0 8px}.ac-q textarea{width:100%;min-height:64px;box-sizing:border-box;margin:6px 0}.ac-q select{max-width:100%}.ac-qa{border-top:1px solid var(--line,#dbe3ec);padding:10px 0;margin-top:8px}.ac-qa b,.ac-qa small{display:block}.ac-qa small{color:var(--muted,#5b6b7f)}.ac-qa .a{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;line-height:1.55}
+.ac-side .ac-qs{scroll-margin-top:110px;margin-top:16px}.ac-q{margin-top:0}
+@media(min-width:1000px){.ac-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,380px);gap:22px;align-items:start}.ac-side:has(.ac-q[hidden]){display:block}.ac-side>.ac-read{width:100%}.ac-side .ac-qs{position:sticky;top:104px;margin-top:0}.ac-side .ac-q{max-height:calc(100vh - 190px);overflow:auto;box-sizing:border-box}.ac-qjump{display:none}}
+.ac-q h3{margin:0 0 8px}.ac-q textarea{width:100%;min-height:64px;box-sizing:border-box;margin:6px 0}.ac-q select{max-width:100%}.ac-qa{border-top:1px solid var(--line,#dbe3ec);padding:10px 0;margin-top:8px}.ac-qa b,.ac-qa small{display:block}.ac-qa small{color:var(--muted,#5b6b7f)}.ac-qa .a{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;line-height:1.55}
 .ac-ask .ac-eqp{margin:4px 0 8px}
 .ac-boolp{display:flex!important;gap:6px;align-items:center;color:var(--ink)!important}
 .ac-calchip{font:600 12px system-ui,sans-serif;padding:4px 10px!important;border-radius:99px!important;border:1px solid var(--line)!important;background:var(--card)!important;color:var(--muted)!important;box-shadow:none!important;margin-top:4px;cursor:pointer;white-space:nowrap}
@@ -2306,13 +2308,13 @@ if (k === 'fig') return figHtml(b[1], [b[2], b[3]]);
     const m = MI[LESSON]; if (!m) { SUB = null; return render(); }
     if (!BLOCKS[m.id]) { B.innerHTML = loadingHtml(); needBlocks(m.id).then(() => { if (SUB === 'lesson' && LESSON === m.id) render(); }).catch(e => { say(errTxt(e), true); B.innerHTML = '<div class="ac-card ac-empty">' + esc(errTxt(e)) + '</div>'; }); return; }
     const i = MODS.indexOf(m), o = HOME.modules[m.id] || {}, prev = MODS[i - 1], next = MODS[i + 1];
-    B.innerHTML = '<div class="ac-read"><button type="button" class="sec sm bk" id="acBack">← ' + T('All modules', 'सभी मॉड्यूल') + '</button>'
+    B.innerHTML = '<div class="ac-side"><div class="ac-read"><div class="ac-row" style="justify-content:space-between"><button type="button" class="sec sm bk" id="acBack">← ' + T('All modules', 'सभी मॉड्यूल') + '</button>' + (AQOFF ? '' : '<button type="button" class="sec sm ac-qjump">💬 ' + T('Ask', 'सवाल पूछें') + '</button>') + '</div>'
       + '<div class="hd"><span class="ic">' + m.icon + '</span><div><div class="ac-muted">' + T('Module', 'मॉड्यूल') + ' ' + m.no + ' / ' + MODS.length + ' · ⏱ ' + m.mins + ' min</div><h2>' + L(m.t) + '</h2></div></div>'
       + '<div class="cl">📘 ' + esc(C.std || STD_T[COURSE] || '') + ' – ' + esc(m.clause) + (o.lesson ? ' · <span class="ac-ok">✓ ' + T('completed', 'पूरा') + '</span>' : '') + '</div>'
       + '<div class="ac-body">' + blocksHtml(BLOCKS[m.id]) + '</div>'
       + '<div class="ac-foot"><div class="ac-row">' + (prev ? '<button type="button" class="sec sm" data-go="' + prev.id + '">← ' + prev.no + '</button>' : '') + (next ? '<button type="button" class="sec sm" data-go="' + next.id + '">' + next.no + ' →</button>' : '') + '</div>'
-      + '<div class="ac-row"><span class="ac-muted" id="acReadT"></span><button type="button" id="acDone">' + (o.lesson ? '📝 ' + T('Take the quiz', 'क्विज़ दें') : '✓ ' + T('Mark as read & take the quiz', 'पढ़ लिया – क्विज़ दें')) + '</button></div></div></div>';
-    { const h = document.createElement('div'); B.firstChild.appendChild(h); askCard(h, m.id); }
+      + '<div class="ac-row"><span class="ac-muted" id="acReadT"></span><button type="button" id="acDone">' + (o.lesson ? '📝 ' + T('Take the quiz', 'क्विज़ दें') : '✓ ' + T('Mark as read & take the quiz', 'पढ़ लिया – क्विज़ दें')) + '</button></div></div></div><div class="ac-qs"></div></div>';
+    { const h = document.createElement('div'), q = B.querySelector('.ac-qs'), j = B.querySelector('.ac-qjump'); q.appendChild(h); askCard(h, m.id); if (j) j.onclick = () => { q.scrollIntoView({ behavior: 'smooth', block: 'start' }); const t = q.querySelector('textarea'); if (t) t.focus({ preventScroll: true }); }; }   // v3.18.0: the questions stand beside the lesson, on a phone below it
     updateReadBtn();
     el('acBack').onclick = () => { leaveLesson(); TAB = 'course'; SUB = null; render(); };
     B.querySelectorAll('[data-go]').forEach(b => b.onclick = () => openLesson(b.dataset.go));
