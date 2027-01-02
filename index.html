@@ -1641,7 +1641,7 @@ $('btnGen').onclick = async () => {
     const href=URL.createObjectURL(blob);
     const a=document.createElement('a'); a.href=href; a.download=fname;
     if (!window.RP_NODL) { document.body.appendChild(a); a.click(); a.remove(); } // v3.9.0: ReportPlusPage shows "Download now" / "Download with AI checked"
-    st.className='status ok'; st.innerHTML=window.RP_NODL?'Report ready – choose below: <b>Download now</b> or <b>Download with AI checked</b>. <a id="dlAgain" download hidden></a>':'Report ready. If the download did not start, <a id="dlAgain" download>click here to download</a>.';
+    st.className='status ok'; st.innerHTML=window.RP_NODL?'Report ready – choose below: <b>Download now</b> or <b>AI corrected report</b>. <a id="dlAgain" download hidden></a>':'Report ready. If the download did not start, <a id="dlAgain" download>click here to download</a>.';
     const ag=$('dlAgain'); ag.href=href; ag.download=fname;
     if(driveUrl){ st.insertAdjacentHTML('beforeend',' A copy is saved in Google Drive: <a target="_blank" rel="noopener" id="dlDrive">open in Drive</a>.'); $('dlDrive').href=driveUrl; }
     lg.textContent=log.join('\n'); lg.hidden=false; $('logBox').hidden=false;
