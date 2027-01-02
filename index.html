@@ -11014,21 +11014,31 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
 })();
 </script>
 
-<!-- v3.16.0 BadalPage – the blue cloud of the 62368-1 report form: at every required field it says, with a joke and the member's name, what to fill, why, and what goes wrong without it.
+<!-- v3.16.0 BadalPage – the cloud (and the sky) of the 62368-1 report form: at every required field it says, with a joke and the member's name, what to fill, why, and what goes wrong without it.
      "Required and empty" comes from the form itself (class nil, see "missing" in Index.html). It only talks – it never fills or changes a value. Hide / language / "bhai or ji" are remembered in this browser. -->
 <style>
-#badal{position:absolute;z-index:45;width:430px;color:#fff;pointer-events:none;transition:left .35s cubic-bezier(.3,1.3,.5,1),top .35s cubic-bezier(.3,1.3,.5,1);font-size:14.5px;line-height:1.42}
-#badal[hidden],#badalOn[hidden]{display:none}#badal .fl{animation:bdF 3.6s infinite ease-in-out}@keyframes bdF{50%{transform:translateY(-6px)}}
-#badal .pf{position:relative;background:#1273bf;border-radius:56px;padding:14px 30px 18px;filter:drop-shadow(0 8px 16px rgba(8,40,80,.35))}
-#badal .pf>i{position:absolute;background:#1273bf;border-radius:50%}#badal .tx{position:relative}
-#badal b.q{display:block;font-size:18.5px;line-height:1.25;margin:0 70px 6px 0}#badal p{margin:4px 0 0;color:#fff}#badal p strong{color:#ffe48a}
-#badal .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#badal button{pointer-events:auto;border:1px solid #fff;border-radius:16px;background:transparent;color:#fff;font:600 13px/1.2 inherit;font-family:inherit;padding:7px 12px;min-height:32px;margin:0;box-shadow:none;cursor:pointer}#badal button.m{background:#fff;color:#1273bf}
-#badal svg{position:absolute;right:30px;top:-30px;width:78px;height:52px}
-#badal .tl,#badal .tl::after{position:absolute;width:20px;height:20px;border-radius:50%;background:#1273bf}#badal .tl::after{content:"";width:11px;height:11px}
-#badal.dn .tl{left:46px;bottom:-22px}#badal.dn .tl::after{left:-10px;top:19px}#badal.up .tl{left:46px;top:-52px}#badal.up .tl::after{left:-10px;top:-12px}#badal.sd .tl{left:-21px;top:44px}#badal.sd .tl::after{left:-14px;top:9px}#badal.sd.rt .tl{left:auto;right:-21px}#badal.sd.rt .tl::after{left:23px}
-#badal .dr{display:none;position:absolute;left:0;right:0;bottom:-34px;height:34px}#badal.sad .dr{display:block}#badal .dr i{position:absolute;width:7px;height:14px;border-radius:50% 50% 50% 50%/70% 70% 40% 40%;background:#5bb2ee;animation:bdD 1.1s infinite linear}@keyframes bdD{from{transform:translateY(-6px);opacity:1}to{transform:translateY(22px);opacity:0}}
+/* v3.21.0: a white, puffy cloud with a face; the text stands inside it. Behind the report form: sky with drifting clouds and trees (#aasman). All drawn in code. */
+#badal{position:absolute;z-index:45;width:430px;color:#16324f;pointer-events:none;transition:left .45s cubic-bezier(.3,1.25,.5,1),top .45s cubic-bezier(.3,1.25,.5,1);font-size:14.5px;line-height:1.42}
+#badal[hidden],#badalOn[hidden],#aasman[hidden]{display:none}#badal .fl{animation:bdF 4.6s infinite ease-in-out}@keyframes bdF{50%{transform:translateY(-9px)}}
+#badal .pf{position:relative;padding:108px 48px 40px;transform-origin:50% 90%;animation:bdP 5.3s infinite ease-in-out}@keyframes bdP{50%{transform:scale(1.014,.986)}}#badal.talk .pf{animation:bdT .42s 4 ease-in-out}@keyframes bdT{50%{transform:scale(1.02,.975)}}
+#badal canvas{position:absolute;left:-10px;top:-10px;filter:drop-shadow(0 12px 14px rgba(20,60,110,.28))}#badal .tx{position:relative}
+#badal b.q{display:block;font-size:18.5px;line-height:1.25;margin:0 0 6px;text-align:center;color:#0b2f57}#badal p{margin:4px 0 0;color:#16324f}#badal p strong{color:#0b5cab}#badal p:last-of-type strong{color:#b3391d}
+#badal .bt{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}#badal button{pointer-events:auto;border:1px solid #1273bf;border-radius:16px;background:#fff;color:#0f5f9f;font:600 13px/1.2 inherit;font-family:inherit;padding:7px 12px;min-height:32px;margin:0;box-shadow:none;cursor:pointer}#badal button.m{background:#1273bf;color:#fff}
+#badal svg{position:absolute;left:50%;top:12px;width:150px;height:92px;margin-left:-75px;overflow:visible}
+#badal .lid{animation:bdB 5.5s infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes bdB{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}#badal .pu{transition:transform .4s}#badal.dn .pu{transform:translateY(3px)}#badal.up .pu{transform:translateY(-3px)}#badal.sd .pu{transform:translateX(-3px)}#badal.sd.rt .pu{transform:translateX(3px)}
+#badal .mu{transform-box:fill-box;transform-origin:50% 0}#badal.talk .mu{animation:bdM .28s 6 ease-in-out}@keyframes bdM{50%{transform:scaleY(.45)}}#badal .bw{transition:transform .3s}#badal[data-s=ok] .bw,#badal[data-s=all] .bw{transform:translateY(-4px)}
+#badal.mini .pf{padding:28px 56px 30px 190px}#badal.mini svg{left:38px;top:50%;margin:-48px 0 0}#badal.mini b.q{text-align:left}#badal.mini .bt{justify-content:flex-start}
+#badal .sm,#badal.sad .ha{display:none}#badal.sad .sm{display:block}
+#badal .tl,#badal .tl::after{position:absolute;width:24px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff 45%,#c9d9ec);box-shadow:0 4px 8px rgba(20,60,110,.25)}#badal .tl::after{content:"";width:13px;height:12px}
+#badal.dn .tl{left:19%;bottom:-19px}#badal.dn .tl::after{left:-10px;top:20px}#badal.up .tl{left:12%;top:16px}#badal.up .tl::after{left:-12px;top:-15px}#badal.sd .tl{left:-20px;top:128px}#badal.sd .tl::after{left:-15px;top:-7px}#badal.sd.rt .tl{left:auto;right:-20px}#badal.sd.rt .tl::after{left:26px}
+#badal .dr{display:none;position:absolute;left:0;right:0;bottom:-26px;height:34px}#badal.sad .dr{display:block}#badal .dr i{position:absolute;width:7px;height:14px;border-radius:50% 50% 50% 50%/70% 70% 40% 40%;background:#2f8fe0;animation:bdD 1.1s infinite linear}@keyframes bdD{from{transform:translateY(-6px);opacity:1}to{transform:translateY(22px);opacity:0}}
+@media(max-width:700px){#badal .pf{padding:98px 34px 34px}#badal svg{width:128px;height:80px;margin-left:-64px}}
 #badalOn{position:fixed;right:16px;bottom:16px;z-index:44;border:0;border-radius:22px;background:#1273bf;color:#fff;padding:10px 16px;font-weight:600;min-height:44px;cursor:pointer;box-shadow:0 6px 16px -6px rgba(8,40,80,.6)}
-@media(prefers-reduced-motion:reduce){#badal,#badal .fl,#badal .dr i{animation:none;transition:none}}@media print{#badal,#badalOn{display:none}}
+#aasman{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(#2a86dc 0,#4fa6ec 34%,#9bd2f8 68%,#dff2fd 100%)}
+body.aasman-on main>.hero>.ttl{background:color-mix(in srgb,var(--card) 84%,transparent);border-radius:16px;padding:12px 18px}body.aasman-on main>section{background:color-mix(in srgb,var(--card) 88%,transparent)}
+#aasman canvas{position:absolute;left:0;display:block}#aasman .c{animation:asD linear infinite;will-change:transform}@keyframes asD{from{transform:translateX(-420px)}to{transform:translateX(calc(100vw + 60px))}}#aasman .g{bottom:0;width:100%}
+#aasman .n{display:none}:root[data-theme=dark] #aasman .n{display:block;position:absolute;inset:0;background:rgba(5,14,32,.72)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #aasman .n{display:block;position:absolute;inset:0;background:rgba(5,14,32,.72)}}
+@media(prefers-reduced-motion:reduce){#badal,#badal *,#aasman *{animation:none!important;transition:none!important}}@media print{#badal,#badalOn,#aasman{display:none}}
 </style>
 <script>
 (function () {
@@ -11089,9 +11099,38 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   };
   const UI = { hi: { why: 'Kyu zaroori', els: 'Nahi to', next: 'Agla khaali', hide: 'Chhupao', lang: 'English', ok: ['Wah {n}, kya baat hai!', 'Shabaash {n}!', '{n}, aap to chha gaye!'], okT: 'Ye khaana bhar gaya. Ek nazar label ya test request par daal lo.', all: 'Sab bhar diya, {n}! Salaam hai.', allT: 'Ab aaram se Generate dabao. Main zara dhoop sekne ja raha hoon.', stop: 'Ruko ruko!', gq: '{n}, ye bhi bhar do!', gw: '{l}: label, test request ya lab record se dekh kar likho.', gy: 'Generate ko ye khaana bhi chahiye.', ge: 'Lagu nahi hota to N/A ya Nil likho. Khaali chhodoge to main yahin baras jaunga.' },
     en: { why: 'Why', els: 'If not', next: 'Next empty', hide: 'Hide', lang: 'Hinglish', ok: ['Well done, {n}!', 'Lovely, {n}!'], okT: 'This one is filled. Compare it once with the label or the test request.', all: 'All filled, {n}!', allT: 'Press Generate. I am off to find some sunshine.', stop: 'Wait, wait!', gq: '{n}, this one too!', gw: '{l}: write it from the label, the test request or the lab records.', gy: '', ge: 'Write N/A or Nil where it does not apply. Empty means I rain right here.' } };
-  let lang = mem('lang') === 'en' ? 'en' : 'hi', ji = mem('ji') === '1', off = mem('off') === '1', cur = null, sad = false, t1 = 0, t2 = 0, okN = 0;
+  let lang = mem('lang') === 'en' ? 'en' : 'hi', ji = mem('ji') === '1', off = mem('off') === '1', cur = null, sad = false, tT = 0, t1 = 0, t2 = 0, okN = 0;
   const C = document.createElement('div'); C.id = 'badal'; C.hidden = true; C.setAttribute('role', 'status');
-  C.innerHTML = '<div class="fl"><div class="pf"><i style="width:96px;height:96px;left:36px;top:-32px"></i><i style="width:124px;height:124px;left:112px;top:-46px"></i><i style="width:96px;height:96px;right:24px;top:-34px"></i><i style="width:84px;height:60px;left:52px;bottom:-12px"></i><i style="width:104px;height:64px;left:48%;bottom:-15px"></i><div class="tl"></div><svg viewBox="0 0 84 56" aria-hidden="true"><g fill="#fff"><circle cx="24" cy="20" r="9"/><circle cx="58" cy="20" r="9"/></g><g fill="#0b2545"><circle cx="22" cy="21" r="4.5"/><circle cx="56" cy="21" r="4.5"/></g><path class="mo" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><div class="tx"></div></div><div class="dr"><i style="left:22%"></i><i style="left:42%;animation-delay:.4s"></i><i style="left:60%;animation-delay:.15s"></i><i style="left:78%;animation-delay:.6s"></i></div></div>';
+  C.innerHTML = '<div class="fl"><div class="pf"><canvas aria-hidden="true"></canvas><div class="tl"></div><svg viewBox="0 0 150 92" aria-hidden="true"><defs><radialGradient id="bdI"><stop offset=".35" stop-color="#123a63"/><stop offset=".4" stop-color="#1f86c9"/><stop offset="1" stop-color="#0f5c98"/></radialGradient></defs>'
+    + '<g class="bw" fill="none" stroke="#8fa6bf" stroke-width="5" stroke-linecap="round"><path class="ha" d="M30 15 Q43 5 56 12M94 12 Q107 5 120 15"/><path class="sm" d="M30 8 Q44 9 56 17M94 17 Q106 9 120 8"/></g>'
+    + '<g class="lid"><ellipse cx="45" cy="33" rx="13" ry="14" fill="#fff" stroke="#b9cbe0" stroke-width="1.5"/><ellipse cx="105" cy="33" rx="13" ry="14" fill="#fff" stroke="#b9cbe0" stroke-width="1.5"/><g class="pu"><circle cx="46" cy="34" r="9.5" fill="url(#bdI)"/><circle cx="104" cy="34" r="9.5" fill="url(#bdI)"/><circle cx="49.5" cy="30" r="3" fill="#fff"/><circle cx="107.5" cy="30" r="3" fill="#fff"/></g></g>'
+    + '<g class="mu"><path class="ha" d="M46 58 Q75 66 104 58 Q98 86 75 87 Q52 86 46 58Z" fill="#7c1626"/><path class="ha" d="M59 78 Q75 68 91 78 Q84 86 75 86 Q66 86 59 78Z" fill="#ef7f86"/><path class="sm" d="M55 78 Q75 58 95 78" fill="none" stroke="#7c1626" stroke-width="5" stroke-linecap="round"/></g></svg><div class="tx"></div></div><div class="dr"><i style="left:22%"></i><i style="left:42%;animation-delay:.4s"></i><i style="left:60%;animation-delay:.15s"></i><i style="left:78%;animation-delay:.6s"></i></div></div>';
+  // ---- drawing: a cloud is a shape of ellipses [x, y, rx, ry] covered with soft puffs, light from the top left
+  const rnd = a => () => { a = a * 16807 % 2147483647; return a / 2147483647; }, mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  function fluff(cv, w, h, S, o) {
+    o = o || {}; const d = Math.min(2, window.devicePixelRatio || 1), R = rnd(o.seed || 7), g = cv.getContext('2d'), hi = o.hi || [255, 255, 255], lo = o.lo || [176, 199, 226], k = o.r || 20;
+    cv.width = w * d; cv.height = h * d; cv.style.width = w + 'px'; cv.style.height = h + 'px'; g.scale(d, d);
+    const y0 = Math.min(...S.map(e => e[1] - e[3])), y1 = Math.max(...S.map(e => e[1] + e[3])), tone = y => mix(hi, lo, Math.pow(Math.max(0, Math.min(1, (y - y0) / (y1 - y0))), 1.7)), css = (c, a) => 'rgba(' + c.join() + ',' + a + ')';
+    const puff = (x, y, r, a) => { const c = tone(y), l = mix(c, hi, 0.75), e = mix(c, lo, 0.35), G = g.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r); G.addColorStop(0, css(l, a)); G.addColorStop(0.6, css(c, a)); G.addColorStop(0.88, css(e, a * 0.75)); G.addColorStop(1, css(e, 0)); g.fillStyle = G; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const P = []; S.forEach((e, n) => { const L = Math.PI * (e[2] + e[3]), m = Math.max(8, Math.round(L / (k * 0.62))); for (let i = 0; i < m; i++) { const t = (i + R()) / m * 6.283, q = 0.84 + R() * 0.1, x = e[0] + Math.cos(t) * e[2] * q, y = e[1] + Math.sin(t) * e[3] * q; if (!S.some((z, u) => u !== n && ((x - z[0]) / z[2]) ** 2 + ((y - z[1]) / z[3]) ** 2 < 0.62)) P.push([x, y, k * (0.65 + R() * 0.75), 0.95]); }
+      for (let i = 0; i < m * 1.3; i++) { const t = R() * 6.283, q = Math.sqrt(R()) * 0.8; P.push([e[0] + Math.cos(t) * e[2] * q, e[1] + Math.sin(t) * e[3] * q, k * (0.9 + R() * 1.1), 0.6]); } });
+    const F = g.createLinearGradient(0, y0, 0, y1); F.addColorStop(0, css(tone(y0), 1)); F.addColorStop(0.6, css(tone(y0 + (y1 - y0) * 0.6), 1)); F.addColorStop(1, css(tone(y1), 1)); g.fillStyle = F; S.forEach(e => { g.beginPath(); g.ellipse(e[0], e[1], e[2] * 0.9, e[3] * 0.9, 0, 0, 7); g.fill(); });
+    P.sort((a, b) => b[1] - a[1]).forEach(p => puff(...p));
+  }
+  let SZ = '';
+  function body(w, h) {   // the talking cloud, as big as its text
+    const mini = C.classList.contains('mini'), key = w + 'x' + h + (C.classList.contains('sad') ? 's' : '') + (mini ? 'm' : ''); if (key === SZ || !w || !h) return; SZ = key; const m = 10, cv = C.querySelector('canvas'), X = f => m + w * f, Y = y => m + y;
+    fluff(cv, w + 2 * m, h + 2 * m, mini ? [[X(0.17), Y(h * 0.5), w * 0.15, h * 0.43], [X(0.34), Y(h * 0.3), w * 0.14, h * 0.27], [X(0.55), Y(h * 0.27), w * 0.17, h * 0.24], [X(0.77), Y(h * 0.33), w * 0.15, h * 0.27], [X(0.88), Y(h * 0.58), w * 0.11, h * 0.3], [X(0.52), Y(h * 0.55), w * 0.42, h * 0.36], [X(0.32), Y(h - 34), w * 0.17, 30], [X(0.55), Y(h - 30), w * 0.19, 27], [X(0.76), Y(h - 36), w * 0.15, 30]] : [[X(0.5), Y(74), Math.min(150, w * 0.27), 66], [X(0.24), Y(112), w * 0.19, 54], [X(0.77), Y(108), w * 0.18, 56], [X(0.14), Y(h * 0.6), w * 0.125, h * 0.27], [X(0.865), Y(h * 0.58), w * 0.122, h * 0.28], [X(0.5), Y(h * 0.55), w * 0.42, h * 0.36], [X(0.27), Y(h - 46), w * 0.19, 38], [X(0.52), Y(h - 40), w * 0.22, 34], [X(0.75), Y(h - 48), w * 0.17, 38]], C.classList.contains('sad') ? { hi: [226, 233, 242], lo: [128, 148, 174] } : {});
+    const g = cv.getContext('2d'); g.filter = 'blur(16px)'; g.fillStyle = C.classList.contains('sad') ? 'rgba(240,244,249,.85)' : 'rgba(255,255,255,.9)'; g.beginPath(); if (mini) g.rect(X(0) + 200, Y(38), w - 262, h - 74); else g.rect(X(0) + 52, Y(112), w - 104, h - 112 - 50); g.fill(); g.filter = 'none';   // calm place for the text
+  }
+  // ---- the sky behind the report form
+  const SKY = document.createElement('div'); SKY.id = 'aasman'; SKY.hidden = true; SKY.setAttribute('aria-hidden', 'true'); document.body.appendChild(SKY); let skyW = 0;
+  function sky() {
+    const on = shown(FORM); SKY.hidden = !on; document.body.classList.toggle('aasman-on', on); if (!on || skyW === innerWidth) return; skyW = innerWidth; SKY.textContent = ''; const W = skyW, add = (w, h, S, o, cls) => { const c = document.createElement('canvas'); c.className = cls; fluff(c, w, h, S, o); SKY.appendChild(c); return c; };
+    [[0.06, 1, 150, 0], [0.2, 0.62, 210, 0.45], [0.3, 0.85, 175, 0.8], [0.47, 0.55, 240, 0.2], [0.55, 0.95, 160, 0.62]].forEach((p, n) => { const z = p[1], c = add(360 * z, 170 * z, [[95, 105, 62, 38], [165, 75, 72, 52], [245, 95, 74, 44], [180, 118, 130, 30]].map(e => e.map(v => v * z)), { seed: 11 + n * 17, r: 17 * z }, 'c'); c.style.top = p[0] * 100 + '%'; c.style.animationDuration = p[2] + 's'; c.style.animationDelay = -p[2] * p[3] + 's'; c.style.opacity = 0.75 + z * 0.2; });
+    const R = rnd(5), T = [], K = []; for (let x = -20; x < W + 40; x += 26) T.push([x, 92 + R() * 22, 24 + R() * 14, 22 + R() * 12]); for (let x = -40; x < W + 80; x += 88) K.push([x + R() * 30, 128 + R() * 20, 62 + R() * 34, 30 + R() * 20]);
+    add(W, 170, T, { seed: 3, r: 9, hi: [126, 190, 84], lo: [38, 104, 52] }, 'g'); add(W, 170, K, { seed: 9, r: 20 }, 'g'); SKY.appendChild(Object.assign(document.createElement('div'), { className: 'n' }));
+  }
   document.body.appendChild(C);
   const B = document.createElement('button'); B.type = 'button'; B.id = 'badalOn'; B.textContent = '☁ Badal bulao'; B.hidden = true; document.body.appendChild(B);
   const name = () => { let n = ''; try { n = ME && ME.role !== 'admin' && !/^admin/i.test(ME.name || '') ? String(ME.name || '').trim().split(/\s+/).filter(x => !/^(mr|mrs|ms|dr|er|md|shri|smt)\.?$/i.test(x))[0] || '' : 'Boss'; } catch (e) { } n = n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'Dost'; return lang === 'hi' ? n + (ji ? ' ji' : n === 'Boss' || n === 'Dost' ? '' : ' bhai') : n; };
@@ -11100,18 +11139,20 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const ctrl = b => Array.from(b.querySelectorAll('input,select,textarea')).find(x => x.id && shown(x) && empty(x) && !/checkbox|radio/.test(x.type));
   const empties = () => { const L = Array.from(FORM.querySelectorAll('.nil')).map(ctrl).filter(Boolean), f = q('fCcl'); if (f && shown(f) && empty(f)) L.unshift(f); return L.filter((x, i) => L.indexOf(x) === i); };
   const needed = e => !!(e && e.id && (M[e.id] || e.closest('.nil')));
-  function place() {
+  function place() { put(); if (!C.hidden) { const p = C.querySelector('.pf'); body(p.offsetWidth, p.offsetHeight); } }
+  function put() {
     if (C.hidden || !cur) return; if (!shown(cur)) { C.hidden = true; return; }
     const r = boxOf(cur).getBoundingClientRect(), W = document.documentElement.clientWidth, X = scrollX, Y = scrollY, m = FORM.getBoundingClientRect(), bar = q('stepBar'), top = Math.max(64, bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0);
-    const side = W - m.right; C.classList.remove('dn', 'up', 'sd', 'rt');
-    if (side >= 400) { C.style.width = Math.min(460, side - 50) + 'px'; C.classList.add('sd'); C.style.left = X + m.right + 24 + 'px'; C.style.top = Y + r.top - 30 + 'px'; return; }
-    C.style.width = Math.min(W - 24, W < 700 ? 420 : 560) + 'px'; const w = C.offsetWidth, h = C.offsetHeight;
+    const side = W - m.right; C.classList.remove('dn', 'up', 'sd', 'rt', 'mini');
+    if (side >= 400) { C.style.width = Math.min(460, side - 50) + 'px'; C.classList.add('sd'); C.style.left = X + m.right + 24 + 'px'; C.style.top = Y + Math.max(50, r.top - 110) + 'px'; return; }
+    C.style.width = Math.min(W - 24, W < 700 ? 420 : 560) + 'px'; let w = C.offsetWidth, h = C.offsetHeight;
     // a drop-down opens below its box and would cover the cloud: then the cloud stands beside it, or above it
     const drop = cur.tagName === 'SELECT' || cur.hasAttribute('list'); if (drop) {
-      const rt = W - r.right - 44, lf = r.left - 44; if (r.top - top < h + 60 && Math.max(rt, lf) >= 330) { const z = Math.min(520, Math.max(rt, lf)); C.style.width = z + 'px'; C.classList.add('sd'); C.classList.toggle('rt', lf > rt); C.style.left = X + (lf > rt ? r.left - z - 24 : r.right + 24) + 'px'; C.style.top = Y + Math.max(50, r.top - 30) + 'px'; return; }
+      const rt = W - r.right - 44, lf = r.left - 44; if (r.top - top < h + 60 && Math.max(rt, lf) >= 330) { const z = Math.min(520, Math.max(rt, lf)); C.style.width = z + 'px'; C.classList.add('sd'); C.classList.toggle('rt', lf > rt); C.style.left = X + (lf > rt ? r.left - z - 24 : r.right + 24) + 'px'; C.style.top = Y + Math.max(50, r.top - 110) + 'px'; return; }
     }
-    const above = r.top - (drop ? 46 : top) >= h + (drop ? 30 : 60);
-    C.classList.add(above ? 'dn' : 'up'); C.style.left = X + Math.max(12, Math.min(W - w - 12, r.left - 30)) + 'px'; C.style.top = Y + (above ? r.top - h - 30 : r.bottom + 62) + 'px';
+    let above = r.top - (drop ? 46 : top) >= h + (drop ? 30 : 60);
+    if (!above && W >= 760) { C.classList.add('mini'); C.style.width = '780px'; const H = C.offsetHeight; if (r.top - (drop ? 4 : top) >= H + 26) { above = true; w = C.offsetWidth; h = H; } else if (!drop) { C.classList.remove('mini'); C.style.width = '560px'; } else { w = C.offsetWidth; h = H; } }   // flat shape: face on the left
+    C.classList.add(above ? 'dn' : 'up'); C.style.left = X + Math.max(12, Math.min(W - w - 12, r.left - 30)) + 'px'; C.style.top = Y + (above ? r.top - h - (C.classList.contains('mini') ? 24 : 34) : r.bottom + 14) + 'px';
   }
   function talk(state) {   // ask | sad | ok | all
     if (off || !cur) { C.hidden = true; return; } const U = UI[lang], m = M[cur.id], lab = ((FORM.querySelector('label[for="' + cur.id + '"]') || {}).textContent || '').replace(/\s*(\*|Learn)\s*/g, ' ').trim() || 'Ye khaana'; let h;
@@ -11122,7 +11163,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       h = '<b class="q">' + (state === 'sad' ? E(U.stop) + ' ' : '') + fill(L[0]) + '</b><p>' + fill(L[1]) + '</p>' + (L[2] ? '<p><strong>' + U.why + ':</strong> ' + fill(L[2]) + '</p>' : '') + '<p><strong>' + U.els + ':</strong> ' + fill(L[3]) + '</p>';
     }
     C.querySelector('.tx').innerHTML = h + '<div class="bt">' + (state === 'all' ? '' : '<button type="button" class="m" data-b="n">' + U.next + '</button>') + '<button type="button" data-b="l">' + U.lang + '</button>' + (lang === 'hi' ? '<button type="button" data-b="j">' + (ji ? 'bhai bolo' : 'ji bolo') + '</button>' : '') + '<button type="button" data-b="h">' + U.hide + '</button></div>';
-    C.classList.toggle('sad', state === 'sad'); C.querySelector('.mo').setAttribute('d', state === 'ok' || state === 'all' ? 'M28 38 Q41 52 54 38' : state === 'sad' ? 'M28 48 Q41 34 54 48' : 'M32 44 h18');
+    C.classList.toggle('sad', state === 'sad'); C.classList.remove('talk'); void C.offsetWidth; C.classList.add('talk'); clearTimeout(tT); tT = setTimeout(() => C.classList.remove('talk'), 1800);
     C.dataset.s = state; C.hidden = false; B.hidden = true; place();
   }
   const show = e => { cur = e; talk(!empty(e) ? 'ok' : sad ? 'sad' : 'ask'); };
@@ -11142,7 +11183,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     boxOf(k).scrollIntoView({ block: 'center' }); k.focus({ preventScroll: true }); show(k); setTimeout(place, 800);
   }, 350); }).observe(FORM, { attributes: true, attributeFilter: ['class'], subtree: true });
   let raf = 0; const re = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); }; addEventListener('resize', re); new ResizeObserver(re).observe(FORM);
-  const seen = new IntersectionObserver(() => { if (!shown(FORM)) { C.hidden = true; B.hidden = true; } }); seen.observe(FORM);
+  addEventListener('resize', sky); const seen = new IntersectionObserver(() => { sky(); if (!shown(FORM)) { C.hidden = true; B.hidden = true; } }); seen.observe(FORM);
   window.BADAL = { show, next };
 })();
 </script>
