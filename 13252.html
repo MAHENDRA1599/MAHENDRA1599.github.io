@@ -6777,12 +6777,12 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const msg = e => String((e && e.message) || e).replace(/^(Exception|Error):\s*/i, '').replace(/^AILOCK:\s*/, '');
   const view = q('rckView'), up = view && view.querySelector('.rck-up'), STDN = { '62368': 'IS/IEC 62368-1', '13252': 'IS 13252 (Part 1)', '4250': 'IS 4250', '302': 'IS 302 (Part 1)' };
   let HOST = up ? 'rck' : 'ig', J = null; const CURS = {};   // J = the check shown in section 4 of the Instruction check: { id, name, marked() }
-  let L = null, ON = null, F = null, CUR = null, SHOW = '', T = null, DRAFT = '';   // F = checked file of the open report, CUR = saved report on screen
+  let G = null, L = null, ON = null, F = null, CUR = null, SHOW = '', T = null, DRAFT = '';   // F = checked file of the open report, CUR = saved report on screen
   const ask = document.createElement('section'); ask.className = 'rq'; ask.id = 'rqAsk'; ask.hidden = true;
   const list = document.createElement('section'); list.className = 'rq'; list.id = 'rqList'; list.hidden = true;
-  function place(h) { const ig = q('igView'); if (h === 'ig' ? !ig : !up) return; if (h !== HOST) { const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CURS[HOST] = CUR; CUR = CURS[h] || null; HOST = h; } if (h === 'ig') { (q('igQna') || ig).appendChild(ask); ig.appendChild(list); } else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
+  function place(h) { const ig = q('igView'), rp = q('rpAskHost'); if (h === 'ig' ? !ig : h === 'rp' ? !rp : !up) return; if (h !== HOST) { const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CURS[HOST] = CUR; CUR = CURS[h] || null; HOST = h; } if (h === 'ig') { (q('igQna') || ig).appendChild(ask); ig.appendChild(list); } else if (h === 'rp') rp.appendChild(ask); else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
   if (up) { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); }
-  const open = () => HOST === 'ig' ? J : F;   // the checked report that is not saved yet
+  const open = () => HOST === 'ig' ? J : HOST === 'rp' ? G : F;   // the checked report that is not saved yet
   const st = (t, bad) => { const s = q('rqSt'); if (s) { s.textContent = t || ''; s.className = bad ? 'bad' : ''; } };
   const b64 = async bl => { const u = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const fail = e => { st(msg(e), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) { if (document.fullscreenElement) document.exitFullscreen(); AIGATE.ask(); } };
@@ -6814,8 +6814,8 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const old = q('rqQ'); if (old) DRAFT = old.value;
     if (ON === false || (!CUR && !open())) { ask.hidden = true; return; } ask.hidden = false;
     const m = CUR && CUR.meta;
-    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : open().name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question the checked report is stored in the portal') + '</p>'
-      + (m ? '' : '<button type="button" class="secondary small" id="rqSave">💾 Save checked report</button>')
+    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : open().name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question ' + (HOST === 'rp' ? 'the report, with the corrections ticked at that time,' : 'the checked report') + ' is stored in the portal ("My checked reports")') + '</p>'
+      + (m ? '' : '<button type="button" class="secondary small" id="rqSave">💾 Save ' + (HOST === 'rp' ? 'this' : 'checked') + ' report</button>')
       + (m ? '<div class="r"><button type="button" class="secondary small" id="rqDl">⬇ Checked report</button></div><details><summary>Findings (' + CUR.issues.length + ')</summary><div class="rq-t"><table><tr><th>No.</th><th>Where</th><th>Finding</th></tr>' + CUR.issues.map(x => '<tr><td>' + x.no + '</td><td>' + E(x.where) + '</td><td><b>' + (x.sev === 'err' ? '✗ ' : x.sev === 'warn' ? '! ' : '') + E(x.t) + '</b>' + (x.d ? '<br>' + E(x.d) : '') + (x.why ? '<br><small>Why: ' + E(x.why) + '</small>' : '') + '</td></tr>').join('') + '</table></div></details>' : '')
       + '<div class="rq-qa">' + (m ? CUR.qa : []).map(x => '<div id="rq_' + E(x.id) + '"><div class="q">' + E(x.q) + '</div><small>' + E(x.by) + ' · ' + E(x.at) + '</small><div class="a">' + (x.st === 'done' ? E(x.a) : x.st === 'late' ? '<span class="bad">No answer came from Claude. Please ask again.</span>' : '<span class="rck-busy"></span>Claude is reading the report – this can take a few minutes. You can leave this page; the answer stays here.') + '</div>'
         + (x.st === 'done' ? '<small>' + SRC[x.src] + (x.clause ? ' · clause ' + E(x.clause) : '') + (x.refs ? ' · rows ' + E(x.refs) : '') + '</small>' : '') + (x.st === 'late' || (x.st === 'done' && x.src !== 'claude') ? ' <button type="button" class="secondary small" data-rqa="' + E(x.id) + '">🧑‍💻 Ask Claude</button>' : '') + '</div>').join('') + '</div>'
@@ -6829,7 +6829,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const busy = on => ask.querySelectorAll('button').forEach(b => b.disabled = on);
   async function save() {
     const f = open(); st('Saving the checked report…');
-    const r = f.marked ? await srv('apiRqFromJob', f.id, await f.marked()) : await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
+    const r = f.gen ? await srv('apiRqFromGen', f.gen()) : f.marked ? await srv('apiRqFromJob', f.id, await f.marked()) : await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
     if (open() === f) { CUR = r; draw(); } try { await load(); } catch (e) { }
     return open() === f;
   }
@@ -6851,6 +6851,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const facts = D => { const T0 = D.tip || {}, on = o => Object.keys(o || {}).filter(k => o[k]).sort().join(', '); return { cls: T0.cls || '', ptype: D.ptype || '', conn: on(T0.conn), out: (D.outputs || []).map(o => o.V + 'V ' + o.I + 'A').join('; ') }; };
   window.RCKASK = {
     place, facts, ready: () => ON === true,
+    gen(name, data) { const o = q('rqQ'); if (HOST === 'rp') { if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CUR = null; } CURS.rp = null; G = name ? { name, gen: data } : null; place('rp'); },   // v3.22.0: the report just generated in the report tool
     async job(id, name, marked) {   // section 4 of the Instruction check: questions about this check (saved with the first question)
       const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CUR = null; J = { id, name, marked }; draw(); const j = J, m = L && L.mine.find(x => x.job === id);
       if (m) try { const r = await srv('apiRqGet', m.id); if (J === j && HOST === 'ig') show(r); } catch (e) { }

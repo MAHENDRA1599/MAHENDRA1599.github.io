@@ -10149,7 +10149,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const sr0 = window.showResult;
   window.showResult = function (r, blob, fname, D) {
     const out = sr0.apply(this, arguments);
-    try { AI.b64 = r.b64 || ''; AI.cur = ''; AI.blob = blob; AI.name = fname; AI.D = D; AI.fixes = []; AI.rid = r.reportId || ''; if (AI.b64) { aiBox(); siAfterGen(); } } catch (e) { }
+    try { AI.b64 = r.b64 || ''; AI.cur = ''; AI.blob = blob; AI.name = fname; AI.D = D; AI.fixes = []; AI.done = false; AI.rid = r.reportId || ''; if (AI.b64) { aiBox(); siAfterGen(); } } catch (e) { }
     if ($$('rpJob').value && $$('rpJob').value !== '__new') saveDraft(true, { reportId: r.reportId || '' });
     return out;
   };
@@ -10165,43 +10165,24 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const box = $$('resultPanel'); if (!box) return; const old = $$('rpAi'); if (old) old.remove();
     const w = document.createElement('div'); w.id = 'rpAi'; w.className = 'rp-ai';
     w.innerHTML = '<h3>⬇ Download the report</h3><div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="secondary" id="rpDlNow">⬇ Download now</button>'
-      + '<button type="button" id="rpAiGo">🤖 Download with AI checked – 95% correct report' + (ROLE === 'admin' ? '' : ' (10 credits)') + '</button><button type="button" class="secondary" id="rpCcGo">🧑‍💻 Check with Claude session (no credits)</button><span class="status" id="rpAiSt"></span></div>'
-      + '<p class="hint" style="margin:6px 0 0">AI checked: Claude reads the whole report and lists the mistakes (statements, readings, verdicts, typing). Tick a correction – the report is corrected at once – then download it. Every correction is also shown to the admin, who finds the cause so it does not come again.</p>'
+      + '<button type="button" id="rpCcGo">🧑‍💻 AI corrected report (Claude session, no credits)</button><span class="status" id="rpAiSt"></span></div>'
+      + '<p class="hint" style="margin:6px 0 0">AI corrected report: a Claude session reads the whole report (a few minutes – you can keep working). Then the list of mistakes appears here: the sure text corrections are already ticked, readings and verdicts you check and tick yourself. Download the corrected report at once. Every correction is also shown to the admin, who finds the cause so it does not come again.</p>'
       + '<div id="rpAiList"></div><details id="rpAiLogBox" hidden open><summary class="hint" style="cursor:pointer;margin:6px 0">AI log</summary><pre class="rp-log" id="rpAiLog"></pre></details>';
-    box.appendChild(w);
+    box.appendChild(w); askBox(box);
     $$('rpDlNow').onclick = () => { dl(AI.blob || AI.b64, AI.name); ast('Downloaded: ' + AI.name, 'ok'); };
-    $$('rpAiGo').onclick = () => { if (!aiOk()) { AIGATE.ask(); return; } aiCheck(); };
     $$('rpCcGo').onclick = () => { if (!aiOk()) { AIGATE.ask(); return; } ccStart(); };
     w.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+  // v3.22.0: questions about this report (RckAsk.html); saved with the first question, answered by a Claude session
+  let askSeen = null;
+  function askBox(box) {
+    let h = $$('rpAskHost'); if (!h) { h = document.createElement('div'); h.id = 'rpAskHost'; h.style.minHeight = '2px'; } box.appendChild(h); if (!window.RCKASK || !RCKASK.gen) return;
+    RCKASK.gen(AI.name.replace(/\.docx$/i, ''), () => ({ b64: AI.cur || AI.b64, name: AI.name.replace(/\.docx$/i, ''), fileName: AI.name, inputs: info(AI.D), facts: AI.D ? RCKASK.facts(AI.D) : null, product: AI.D ? AI.D.pname || AI.D.testItem || '' : '',
+      issues: AI.fixes.map((f, i) => ({ no: i + 1, sev: f.kind === 'note' ? 'warn' : 'err', where: f.ref + (f.clause ? ' · clause ' + f.clause : ''), t: 'Written: ' + f.find, d: f.kind === 'note' ? '' : 'Should be: ' + f.replace + (f.ok ? ' (corrected)' : ''), why: f.reason })) }));
+    if (!askSeen && window.IntersectionObserver) { askSeen = new IntersectionObserver(L => { if (L.some(x => x.isIntersecting)) RCKASK.place('rp'); }); askSeen.observe(h); }   // back from Report check / Instruction check
+  }
   const alog = t => { const b = $$('rpAiLogBox'), l = $$('rpAiLog'); if (!l) return; b.hidden = false; l.textContent += '[' + new Date().toLocaleTimeString() + '] ' + t + '\n'; l.scrollTop = 1e9; };
   const ast = (t, cls) => { const s = $$('rpAiSt'); if (s) { s.className = 'status' + (cls ? ' ' + cls : ''); s.textContent = t; } };
-  async function aiCheck() {
-    if (AI.fixes.length || AI.done) { drawFixes(); return; }
-    if (ROLE !== 'admin' && !confirmBox('The AI checked report uses 10 IS/IEC 62368-1 credits (once for this report). Continue?')) return;
-    const go = $$('rpAiGo'); go.disabled = true; $$('rpAiList').innerHTML = ''; AI.fixes = [];
-    try {
-      ast('Reading the report…'); alog('Reading the report (' + AI.name + ')');
-      const R0 = await srv('apiAiFixLines', AI.b64, AI.rid, '62368'), L = R0.lines || []; AI.lines = {}; L.forEach(l => { const m = l.match(/^\[([^\]]+)\] ([\s\S]*)$/); if (m) AI.lines[m[1]] = m[2]; });
-      if (R0.creditsLeft !== null && R0.creditsLeft !== undefined) { alog('10 credits used – ' + R0.creditsLeft + ' left'); try { if (ME) { const pl = poolOf(); pl.credits = R0.creditsLeft; renderMe(); } } catch (e) { } }
-      const parts = []; let cur = ''; L.forEach(l => { if (cur.length + l.length > 60000 && cur) { parts.push(cur); cur = ''; } cur += l + '\n'; }); if (cur) parts.push(cur);
-      alog(L.length + ' lines, checked in ' + parts.length + ' part(s)');
-      const head = L.slice(0, 60).join('\n'), inf = info(AI.D), seen = {};
-      for (let i = 0; i < parts.length; i++) {
-        ast('Claude is checking part ' + (i + 1) + ' of ' + parts.length + '… (about 30–90 s per part)');
-        try {
-          const r = await srv('apiAiFixCheck', { text: parts[i], head, info: inf, part: i + 1, parts: parts.length, std: '62368' });
-          (r.fixes || []).forEach(f => { const k = f.ref + '\u0001' + f.find; if (seen[k]) return; seen[k] = 1; const line = AI.lines[f.ref] || ''; f.found = line.indexOf(f.find) >= 0 || Object.values(AI.lines).filter(x => x.indexOf(f.find) >= 0).length === 1; f.on = false; AI.fixes.push(f); });
-          alog('Part ' + (i + 1) + ': ' + (r.fixes || []).length + ' finding(s)' + (r.summary ? ' – ' + r.summary : '') + (r.model ? ' [' + r.model + ']' : ''));
-        } catch (e) { alog('Part ' + (i + 1) + ': ERROR ' + err(e)); if (/daily limit|not connected|not valid|AILOCK|NOCREDIT/.test(err(e))) throw e; }
-        drawFixes();
-      }
-      AI.done = true;
-      ast(AI.fixes.length ? AI.fixes.length + ' finding(s). Tick the ones you agree with – the report is corrected at once.' : 'No mistakes found by Claude – the report is ready.', 'ok');
-      drawFixes();
-    } catch (e) { ast('AI check stopped: ' + err(e), 'warn'); alog('Stopped: ' + err(e)); if (/AILOCK/.test(err(e)) && window.AIGATE) AIGATE.ask(); }
-    finally { go.disabled = false; }
-  }
   // ---------------------------------------------------------------- v3.9.2: check with a Claude session (claude.ai routine – no API credits; server: CcSession.gs)
   const CC = { id: '', t: 0, lt: 0, seen: 0 };
   async function ccStart(si) {
@@ -10235,16 +10216,17 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
       const j = await srv('apiCcJob', id, true);
       if (!j.result) { alertBoxRp('No result yet for job ' + id + '.'); return; }
       if (!j.b64 && !AI.b64) throw new Error(j.docErr || 'The report copy was not found.');
+      const other = j.b64 && j.rid !== AI.rid;   // result of another report than the one on the screen
       if (j.b64) { AI.b64 = j.b64; AI.blob = null; AI.name = j.file || AI.name; AI.rid = j.rid || AI.rid; AI.cur = ''; }
       const rp = $$('resultPanel'); if (rp && rp.offsetParent === null) { rp.hidden = false; rp.style.display = 'block'; }
-      if (!$$('rpAi')) aiBox();
+      if (other) AI.D = null; if (!$$('rpAi')) aiBox(); else if (other) askBox($$('resultPanel'));
       const apply = j.mode === 'apply'; // v3.9.8: special instructions → every change is ticked and made at once
-      AI.fixes = (j.result.fixes || []).map(f => Object.assign({}, f, { on: !!(apply && f.found && f.kind !== 'note'), ok: false }));
+      AI.fixes = (j.result.fixes || []).map(f => Object.assign({}, f, { on: !!(f.found && (apply ? f.kind !== 'note' : /^(statement|typo)$/.test(f.kind) && f.confidence === 'high')), ok: false }));
       AI.done = true; CC.id = id;
       if (apply) { alog('Special instructions (job ' + id + '): ' + AI.fixes.length + ' change(s)' + (j.result.summary ? ' – ' + j.result.summary : '')); ast(AI.fixes.length ? 'Special instructions: ' + AI.fixes.filter(f => f.on).length + ' change(s) made in the final report. Untick any you do not want, then download.' : 'The Claude session found nothing to change for your instructions.', 'ok'); ccSess(j.session); drawFixes(); if (AI.fixes.some(f => f.on)) applySoon(); ccList(); if ($$('rpAi')) $$('rpAi').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       alog('Claude session result (job ' + id + '): ' + AI.fixes.length + ' finding(s)' + (j.result.summary ? ' – ' + j.result.summary : '') + (j.code ? ' · a code fix was sent to the admin' : ''));
-      ast(AI.fixes.length ? 'Claude session: ' + AI.fixes.length + ' finding(s). Tick the ones you agree with – the report is corrected at once.' : 'The Claude session found no mistakes – the report is ready.', 'ok');
-      ccSess(j.session); drawFixes(); ccList();
+      ast(AI.fixes.length ? 'Claude session: ' + AI.fixes.length + ' finding(s). ' + AI.fixes.filter(f => f.on).length + ' sure text correction(s) are ticked; check the others (readings, verdicts) and tick what is right. Then download.' : 'The Claude session found no mistakes – the report is ready.', 'ok');
+      ccSess(j.session); drawFixes(); if (AI.fixes.some(f => f.on)) applySoon(); ccList();
       if ($$('rpAi')) $$('rpAi').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { alertBoxRp('Result not loaded: ' + err(e)); }
   }
@@ -10314,7 +10296,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   async function admAi(R) {
     const av = $$('adminView'); if (!av || ROLE !== 'admin') return;
     let sc = $$('rpAdmRules');
-    if (!sc) { sc = document.createElement('section'); sc.id = 'rpAdmRules'; sc.className = 'rp-rules'; sc.innerHTML = '<h2><span class="step">🤖</span>AI autocorrections <span class="pill" id="rpAdmCnt"></span></h2><p class="hint">Corrections that Claude made in members’ reports. <b>Approve</b> = a Claude session finds WHY it happened (a few minutes, no API key needed). You see the result first and apply it: wrong report text → learned rule for every new report; wrong input → check / tip under the form field; generator logic → added to the code change list for the next update. <button type="button" class="secondary small" id="rpAdmRe">↻ Refresh</button></p><div id="rpAdmBox">Loading…</div>'; const first = av.querySelector('section'); av.insertBefore(sc, first ? first.nextSibling : null); $$('rpAdmRe').onclick = () => admAi(); }
+    if (!sc) { sc = document.createElement('section'); sc.id = 'rpAdmRules'; sc.className = 'rp-rules'; sc.innerHTML = '<h2><span class="step">🤖</span>AI autocorrections <span class="pill" id="rpAdmCnt"></span></h2><p class="hint">Corrections that Claude made in members’ reports. <b>Approve</b> = a Claude session finds WHY it happened (a few minutes, no API key needed). You see the result first and apply it: wrong report text → learned rule for every new report; wrong input → check / tip under the form field; generator logic → a second Claude session writes the code fix, which waits under Pending code fixes for your Check and Push. <button type="button" class="secondary small" id="rpAdmRe">↻ Refresh</button></p><div id="rpAdmBox">Loading…</div>'; const first = av.querySelector('section'); av.insertBefore(sc, first ? first.nextSibling : null); $$('rpAdmRe').onclick = () => admAi(); }
     let RR = null;
     try { R = R || await srv('apiAiFixLogs'); RR = await srv('apiAiFixRules'); } catch (e) { $$('rpAdmBox').textContent = err(e); return; }
     $$('rpAdmCnt').textContent = R.nNew ? R.nNew + ' new' : 'nothing new';
@@ -10323,8 +10305,10 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const job = x => !x.job ? '' : x.job.st === 'wait' ? '<div class="rp-fx" style="background:#eef5fd">⏳ Claude is finding the cause (started ' + E(x.job.at) + ') – this takes a few minutes. You can leave this page.</div>' : x.job.st === 'late' ? '<div class="rp-fx" style="background:#fff6e5">No answer came from Claude. Please press "Approve – find the cause" again.</div>'
       : '<div class="rp-fx" style="background:#f3f8f3" data-rev="' + E(x.id) + '"><b>Cause (Claude) – nothing is applied yet:</b> ' + E(x.job.an.summary) + '<ul style="margin:4px 0 8px;padding:0;list-style:none">' + x.job.an.items.map((i, n) => '<li style="padding:5px 0;border-top:1px solid #dde5ef">' + (DO(i) ? '<label><input type="checkbox" data-n="' + n + '" checked> ' : '<span>') + '<code>' + E(i.ref) + '</code> ' + (CAUSE[i.cause] || '') + ' – ' + E(i.why) + (DO(i) ? '<br><small>→ ' + DO(i) + '</small></label>' : '</span>') + '</li>').join('') + '</ul><button type="button" class="small" data-al="' + E(x.id) + '" data-op="apply">✅ Apply the ticked points</button></div>';
     const an = a => !a ? '' : '<div class="rp-fx" style="background:#f3f8f3"><b>Cause (Claude):</b> ' + E(a.summary || '') + '<ul style="margin:4px 0 0 16px;padding:0">' + (a.items || []).map(i => '<li><code>' + E(i.ref) + '</code> ' + (CAUSE[i.cause] || E(i.cause)) + ' – ' + E(i.why) + (i.check ? ' <small>[form check on ' + E(i.check.f) + ': ' + E(i.check.m) + ']</small>' : '') + (i.rule ? ' <small>[rule: ' + E(i.rule[0]) + ' → ' + E(i.rule[1]) + ']</small>' : '') + (i.code ? ' <small>[code: ' + E(i.code) + ']</small>' : '') + '</li>').join('') + '</ul><small>Applied: ' + (a.done ? a.done.rules + ' rule(s), ' + a.done.checks + ' form check(s), ' + a.done.code + ' code change(s) listed' : '') + (a.more ? ' · ' + a.more + ' more point(s) not shown here' : '') + '</small></div>';
+    const FX = { wait: '⏳ A Claude session is writing the code fix – this can take 10 to 20 minutes.', pending: '✅ The code fix is ready: see "🧑‍💻 Claude session" → Pending code fixes → ✔ Check → 🚀 Push & deploy.', pushed: '🚀 The code fix is live.', dismissed: 'The code fix was dismissed.', late: 'No code fix came from Claude.', none: 'Claude sent no code fix: ' };
+    const fix = x => !x.an || !(x.an.items || []).some(i => i.code) ? '' : '<div class="rp-fx" style="background:#eef5fd">' + (x.fix ? FX[x.fix.st] + E(x.fix.st === 'none' ? x.fix.why : '') : '🛠 This entry needs a change in the code.') + (!x.fix || /^(late|none|dismissed)$/.test(x.fix.st) ? ' <button type="button" class="small" data-al="' + E(x.id) + '" data-op="fix">🧑‍💻 Write the code fix</button>' : '') + '</div>';
     const logs = (R.logs || []).map(x => '<div class="rp-fx"><div class="hd"><b>' + E(x.name || x.uno) + '</b><small>' + E(x.at) + ' · report ' + E(x.rid || '–') + '</small><span class="rp-pill' + (x.status === 'approved' ? ' statement' : x.status === 'new' ? ' reading' : '') + '">' + E(x.status) + '</span>'
-      + (x.status === 'new' ? '<span style="margin-left:auto">' + (x.job && x.job.st === 'wait' ? '' : '<button type="button" class="' + (x.job && x.job.st === 'ready' ? 'secondary ' : '') + 'small" data-al="' + E(x.id) + '" data-op="approve">' + (x.job && x.job.st === 'ready' ? '↻ Find again' : '✅ Approve – find the cause') + '</button>') + ' <button type="button" class="secondary small" data-al="' + E(x.id) + '" data-op="dismiss">Dismiss</button></span>' : '') + '</div>' + job(x) + fx(x.fixes || []) + (x.n > (x.fixes || []).length ? '<small>… and ' + (x.n - x.fixes.length) + ' more</small>' : '') + an(x.an) + '</div>').join('') || '<p class="hint">No AI autocorrections yet.</p>';
+      + (x.status === 'new' ? '<span style="margin-left:auto">' + (x.job && x.job.st === 'wait' ? '' : '<button type="button" class="' + (x.job && x.job.st === 'ready' ? 'secondary ' : '') + 'small" data-al="' + E(x.id) + '" data-op="approve">' + (x.job && x.job.st === 'ready' ? '↻ Find again' : '✅ Approve – find the cause') + '</button>') + ' <button type="button" class="secondary small" data-al="' + E(x.id) + '" data-op="dismiss">Dismiss</button></span>' : '') + '</div>' + job(x) + fx(x.fixes || []) + (x.n > (x.fixes || []).length ? '<small>… and ' + (x.n - x.fixes.length) + ' more</small>' : '') + an(x.an) + fix(x) + '</div>').join('') || '<p class="hint">No AI autocorrections yet.</p>';
     const code = (R.code || []).length ? '<table><tr><th>When</th><th>What the developer must change</th></tr>' + R.code.map(c => '<tr><td><small>' + E(c.at) + '<br>' + E(c.ref) + '</small></td><td>' + E(c.text) + '</td></tr>').join('') + '</table>' : '<p class="hint">Nothing yet.</p>';
     const chk = (R.checks || []).length ? '<table><tr><th>Field</th><th>Check</th><th>Message</th><th></th></tr>' + R.checks.map((c, i) => '<tr><td>' + E(c.f) + '</td><td>' + E(c.t) + (c.t === 'range' ? ' ' + (c.min ?? '') + ' … ' + (c.max ?? '') : '') + '</td><td>' + E(c.m) + '</td><td><button type="button" class="secondary small" data-cdel="' + i + '">🗑</button></td></tr>').join('') + '</table>' : '<p class="hint">Nothing yet.</p>';
     $$('rpAdmBox').innerHTML = logs + '<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">🛠 Code change list (for the next update) – ' + (R.code || []).length + '</summary>' + code + '</details>'
@@ -10334,7 +10318,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     box.querySelectorAll('[data-al]').forEach(b => b.onclick = async () => { const op = b.dataset.op; if (op === 'dismiss' && !confirmBox('Dismiss these corrections?')) return; b.disabled = true; b.textContent = op === 'approve' ? 'Starting Claude…' : '…'; const rv = op === 'apply' ? b.closest('[data-rev]') : null, skip = rv ? Array.from(rv.querySelectorAll('[data-n]')).filter(c => !c.checked).map(c => +c.dataset.n) : []; try { const n = await srv('apiAiFixLogDecide', b.dataset.al, op, skip); if (op === 'apply') say('Applied.'); admAi(n); } catch (e) { say(err(e), true); admAi(); } });
     box.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (!confirmBox('Remove this form check?')) return; try { await srv('apiAiInputCheckDel', '62368', +b.dataset.cdel); admAi(); } catch (e) { say(err(e), true); } });
     wireRules(box, () => admAi());
-    clearTimeout(ADMT); const was = JSON.stringify(R); if ((R.logs || []).some(x => x.job && x.job.st === 'wait')) { const again = () => { ADMT = setTimeout(async () => { let n = null; if (av.hidden || ROLE !== 'admin') return again(); try { n = await srv('apiAiFixLogs'); } catch (e) { } if (n && JSON.stringify(n) !== was) admAi(n); else again(); }, 15000); }; again(); }
+    clearTimeout(ADMT); const was = JSON.stringify(R); if ((R.logs || []).some(x => x.job && x.job.st === 'wait' || x.fix && x.fix.st === 'wait')) { const again = () => { ADMT = setTimeout(async () => { let n = null; if (av.hidden || ROLE !== 'admin') return again(); try { n = await srv('apiAiFixLogs'); } catch (e) { } if (n && JSON.stringify(n) !== was) admAi(n); else again(); }, 15000); }; again(); }
   }
   const STL = { pending: '⏳ waiting', active: '✅ in use', off: '⏸ off', rejected: '❌ rejected' };
   function rulesHtml(R) {
@@ -10656,12 +10640,12 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const msg = e => String((e && e.message) || e).replace(/^(Exception|Error):\s*/i, '').replace(/^AILOCK:\s*/, '');
   const view = q('rckView'), up = view && view.querySelector('.rck-up'), STDN = { '62368': 'IS/IEC 62368-1', '13252': 'IS 13252 (Part 1)', '4250': 'IS 4250', '302': 'IS 302 (Part 1)' };
   let HOST = up ? 'rck' : 'ig', J = null; const CURS = {};   // J = the check shown in section 4 of the Instruction check: { id, name, marked() }
-  let L = null, ON = null, F = null, CUR = null, SHOW = '', T = null, DRAFT = '';   // F = checked file of the open report, CUR = saved report on screen
+  let G = null, L = null, ON = null, F = null, CUR = null, SHOW = '', T = null, DRAFT = '';   // F = checked file of the open report, CUR = saved report on screen
   const ask = document.createElement('section'); ask.className = 'rq'; ask.id = 'rqAsk'; ask.hidden = true;
   const list = document.createElement('section'); list.className = 'rq'; list.id = 'rqList'; list.hidden = true;
-  function place(h) { const ig = q('igView'); if (h === 'ig' ? !ig : !up) return; if (h !== HOST) { const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CURS[HOST] = CUR; CUR = CURS[h] || null; HOST = h; } if (h === 'ig') { (q('igQna') || ig).appendChild(ask); ig.appendChild(list); } else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
+  function place(h) { const ig = q('igView'), rp = q('rpAskHost'); if (h === 'ig' ? !ig : h === 'rp' ? !rp : !up) return; if (h !== HOST) { const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CURS[HOST] = CUR; CUR = CURS[h] || null; HOST = h; } if (h === 'ig') { (q('igQna') || ig).appendChild(ask); ig.appendChild(list); } else if (h === 'rp') rp.appendChild(ask); else { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); } draw(); }
   if (up) { up.parentNode.insertBefore(list, up.nextSibling); up.parentNode.insertBefore(ask, list); }
-  const open = () => HOST === 'ig' ? J : F;   // the checked report that is not saved yet
+  const open = () => HOST === 'ig' ? J : HOST === 'rp' ? G : F;   // the checked report that is not saved yet
   const st = (t, bad) => { const s = q('rqSt'); if (s) { s.textContent = t || ''; s.className = bad ? 'bad' : ''; } };
   const b64 = async bl => { const u = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const fail = e => { st(msg(e), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) { if (document.fullscreenElement) document.exitFullscreen(); AIGATE.ask(); } };
@@ -10693,8 +10677,8 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
     const old = q('rqQ'); if (old) DRAFT = old.value;
     if (ON === false || (!CUR && !open())) { ask.hidden = true; return; } ask.hidden = false;
     const m = CUR && CUR.meta;
-    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : open().name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question the checked report is stored in the portal') + '</p>'
-      + (m ? '' : '<button type="button" class="secondary small" id="rqSave">💾 Save checked report</button>')
+    ask.innerHTML = '<h3>💬 Ask about this report</h3><p class="h"><b>' + E(m ? m.name : open().name) + '</b>' + (m ? ' · saved ' + E(m.at) + (m.mine ? '' : ' by ' + E(m.ownerName)) : ' · not saved yet – with Save or your first question ' + (HOST === 'rp' ? 'the report, with the corrections ticked at that time,' : 'the checked report') + ' is stored in the portal ("My checked reports")') + '</p>'
+      + (m ? '' : '<button type="button" class="secondary small" id="rqSave">💾 Save ' + (HOST === 'rp' ? 'this' : 'checked') + ' report</button>')
       + (m ? '<div class="r"><button type="button" class="secondary small" id="rqDl">⬇ Checked report</button></div><details><summary>Findings (' + CUR.issues.length + ')</summary><div class="rq-t"><table><tr><th>No.</th><th>Where</th><th>Finding</th></tr>' + CUR.issues.map(x => '<tr><td>' + x.no + '</td><td>' + E(x.where) + '</td><td><b>' + (x.sev === 'err' ? '✗ ' : x.sev === 'warn' ? '! ' : '') + E(x.t) + '</b>' + (x.d ? '<br>' + E(x.d) : '') + (x.why ? '<br><small>Why: ' + E(x.why) + '</small>' : '') + '</td></tr>').join('') + '</table></div></details>' : '')
       + '<div class="rq-qa">' + (m ? CUR.qa : []).map(x => '<div id="rq_' + E(x.id) + '"><div class="q">' + E(x.q) + '</div><small>' + E(x.by) + ' · ' + E(x.at) + '</small><div class="a">' + (x.st === 'done' ? E(x.a) : x.st === 'late' ? '<span class="bad">No answer came from Claude. Please ask again.</span>' : '<span class="rck-busy"></span>Claude is reading the report – this can take a few minutes. You can leave this page; the answer stays here.') + '</div>'
         + (x.st === 'done' ? '<small>' + SRC[x.src] + (x.clause ? ' · clause ' + E(x.clause) : '') + (x.refs ? ' · rows ' + E(x.refs) : '') + '</small>' : '') + (x.st === 'late' || (x.st === 'done' && x.src !== 'claude') ? ' <button type="button" class="secondary small" data-rqa="' + E(x.id) + '">🧑‍💻 Ask Claude</button>' : '') + '</div>').join('') + '</div>'
@@ -10708,7 +10692,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const busy = on => ask.querySelectorAll('button').forEach(b => b.disabled = on);
   async function save() {
     const f = open(); st('Saving the checked report…');
-    const r = f.marked ? await srv('apiRqFromJob', f.id, await f.marked()) : await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
+    const r = f.gen ? await srv('apiRqFromGen', f.gen()) : f.marked ? await srv('apiRqFromJob', f.id, await f.marked()) : await srv('apiRqSave', Object.assign({}, f.data, { b64: await b64(f.blob) }));
     if (open() === f) { CUR = r; draw(); } try { await load(); } catch (e) { }
     return open() === f;
   }
@@ -10730,6 +10714,7 @@ button.pp-na{background:transparent!important;color:inherit!important;box-shadow
   const facts = D => { const T0 = D.tip || {}, on = o => Object.keys(o || {}).filter(k => o[k]).sort().join(', '); return { cls: T0.cls || '', ptype: D.ptype || '', conn: on(T0.conn), out: (D.outputs || []).map(o => o.V + 'V ' + o.I + 'A').join('; ') }; };
   window.RCKASK = {
     place, facts, ready: () => ON === true,
+    gen(name, data) { const o = q('rqQ'); if (HOST === 'rp') { if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CUR = null; } CURS.rp = null; G = name ? { name, gen: data } : null; place('rp'); },   // v3.22.0: the report just generated in the report tool
     async job(id, name, marked) {   // section 4 of the Instruction check: questions about this check (saved with the first question)
       const o = q('rqQ'); if (o) o.value = ''; DRAFT = ''; clearTimeout(T); CUR = null; J = { id, name, marked }; draw(); const j = J, m = L && L.mine.find(x => x.job === id);
       if (m) try { const r = await srv('apiRqGet', m.id); if (J === j && HOST === 'ig') show(r); } catch (e) { }
