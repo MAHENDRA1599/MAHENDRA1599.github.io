@@ -11151,7 +11151,7 @@ body.aasman-on main>.hero>.ttl{background:color-mix(in srgb,var(--card) 84%,tran
       const rt = W - r.right - 44, lf = r.left - 44; if (r.top - top < h + 60 && Math.max(rt, lf) >= 330) { const z = Math.min(520, Math.max(rt, lf)); C.style.width = z + 'px'; C.classList.add('sd'); C.classList.toggle('rt', lf > rt); C.style.left = X + (lf > rt ? r.left - z - 24 : r.right + 24) + 'px'; C.style.top = Y + Math.max(50, r.top - 110) + 'px'; return; }
     }
     let above = r.top - (drop ? 46 : top) >= h + (drop ? 30 : 60);
-    if (!above && W >= 760) { C.classList.add('mini'); C.style.width = '780px'; const H = C.offsetHeight; if (r.top - (drop ? 4 : top) >= H + 26) { above = true; w = C.offsetWidth; h = H; } else if (!drop) { C.classList.remove('mini'); C.style.width = '560px'; } else { w = C.offsetWidth; h = H; } }   // flat shape: face on the left
+    if (!above && W >= 760) { C.classList.add('mini'); C.style.width = '780px'; const H = C.offsetHeight; if (r.top - (drop ? 4 : top) >= H + 26) { above = true; w = C.offsetWidth; h = H; } else if (!drop && r.bottom + 14 + h <= innerHeight) { C.classList.remove('mini'); C.style.width = '560px'; } else { w = C.offsetWidth; h = H; } }   // flat shape: face on the left
     C.classList.add(above ? 'dn' : 'up'); C.style.left = X + Math.max(12, Math.min(W - w - 12, r.left - 30)) + 'px'; C.style.top = Y + (above ? r.top - h - (C.classList.contains('mini') ? 24 : 34) : r.bottom + 14) + 'px';
   }
   function talk(state) {   // ask | sad | ok | all
