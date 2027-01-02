@@ -1705,6 +1705,7 @@ restore();
 .ac-mytest{margin:14px 0 0;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--field)}.ac-mytest h4{margin:0 0 8px}
 .ac-mtrow{padding:8px 0;border-top:1px solid var(--line)}.ac-mtrow:first-of-type{border-top:0}.ac-mtn{font-size:13.5px}
 .ac-mtm{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:6px 0 0;font-size:13px}.ac-mtm>span:nth-child(2){flex:1 1 220px}
+.ac-q{margin-top:16px}.ac-q h3{margin:0 0 8px}.ac-q textarea{width:100%;min-height:64px;box-sizing:border-box;margin:6px 0}.ac-q select{max-width:100%}.ac-qa{border-top:1px solid var(--line,#dbe3ec);padding:10px 0;margin-top:8px}.ac-qa b,.ac-qa small{display:block}.ac-qa small{color:var(--muted,#5b6b7f)}.ac-qa .a{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;line-height:1.55}
 .ac-ask .ac-eqp{margin:4px 0 8px}
 .ac-boolp{display:flex!important;gap:6px;align-items:center;color:var(--ink)!important}
 .ac-calchip{font:600 12px system-ui,sans-serif;padding:4px 10px!important;border-radius:99px!important;border:1px solid var(--line)!important;background:var(--card)!important;color:var(--muted)!important;box-shadow:none!important;margin-top:4px;cursor:pointer;white-space:nowrap}
@@ -1837,7 +1838,7 @@ b.push(['h4', '🧰 Equipment needed', '🧰 ज़रूरी इक्वि�
   }
   function closeAcad() { if (view.hidden) return; leaveLesson(); stopExamTimer(); view.hidden = true; btn.classList.remove('on'); renderToggles(false); }
   function backToTool() { closeAcad(); const nt = el('navTool'); if (nt) nt.click(); }
-  const sync = () => { if (appbar.hidden) { closeAcad(); HOME = null; clearContent(); } else if (nav.hidden) nav.hidden = false; };
+  const sync = () => { if (appbar.hidden) { closeAcad(); HOME = null; clearContent(); [AQ, AQD].forEach(o => Object.keys(o).forEach(k => delete o[k])); } else if (nav.hidden) nav.hidden = false; };
   new MutationObserver(sync).observe(appbar, { attributes: true, attributeFilter: ['hidden'] });
   renderToggles(false);
   // a line on the login page
@@ -1870,11 +1871,11 @@ b.push(['h4', '🧰 Equipment needed', '🧰 ज़रूरी इक्वि�
   }
 
   // =============================================== 5. state
-  let HOME = null, TAB = 'dash', SUB = null, LESSON = null, QUIZ = null, EXAM = null, examTimer = null, ADMIN = null;
+  let AQOFF = false, HOME = null, TAB = 'dash', SUB = null, LESSON = null, QUIZ = null, EXAM = null, examTimer = null, ADMIN = null;
   const isAdmin = () => typeof ROLE !== 'undefined' && ROLE === 'admin';
   document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('ac-shot') || !d.open || d.dataset.ok) return; d.dataset.ok = '1'; const box = d.querySelector('.ac-shotb'); box.textContent = T('Loading…', 'लोड हो रहा है…');
     srv('apiAcadShot', d.dataset.shot).then(u => { const im = new Image(); im.alt = (typeof STD_T !== 'undefined' && STD_T[COURSE]) || 'Standard'; im.loading = 'lazy'; im.style.cssText = 'max-width:100%;height:auto;display:block;background:#fff'; im.src = u; box.textContent = ''; box.appendChild(im); }).catch(() => { d.dataset.ok = ''; box.textContent = T('Could not load. Close and open again.', 'लोड नहीं हुआ। बंद करके फिर खोलें।'); }); }, true);
-  const TABS = () => [['dash', T('My progress', 'मेरी प्रगति')], ['course', T('Course', 'कोर्स')], ['tests', T('Test guide', 'टेस्ट गाइड')], ['equip', T('Equipment', 'इक्विपमेंट')], ['audit', T('Audit kit', 'ऑडिट किट')], ['exam', T('Final exam & certificate', 'फ़ाइनल परीक्षा व सर्टिफिकेट')], ['verify', T('Verify', 'सत्यापन')]].concat(isAdmin() ? [['learners', T('Learners', 'लर्नर्स')]] : []);
+  const TABS = () => [['dash', T('My progress', 'मेरी प्रगति')], ['course', T('Course', 'कोर्स')], ['tests', T('Test guide', 'टेस्ट गाइड')]].concat(AQOFF ? [] : [['ask', '💬 ' + T('Ask', 'सवाल पूछें')]]).concat([['equip', T('Equipment', 'इक्विपमेंट')], ['audit', T('Audit kit', 'ऑडिट किट')], ['exam', T('Final exam & certificate', 'फ़ाइनल परीक्षा व सर्टिफिकेट')], ['verify', T('Verify', 'सत्यापन')]]).concat(isAdmin() ? [['learners', T('Learners', 'लर्नर्स')]] : []);
   function renderShell() {
     el('acTitle').textContent = LT(C.title);
     el('acSub').textContent = T('Learn the standard in simple language, prepare for the ISO/IEC 17025 audit, track your progress and earn a certificate.', 'आसान भाषा में स्टैंडर्ड सीखें, ISO/IEC 17025 ऑडिट की तैयारी करें, अपनी प्रगति देखें और सर्टिफिकेट पाएँ।');
@@ -1902,6 +1903,7 @@ b.push(['h4', '🧰 Equipment needed', '🧰 ज़रूरी इक्वि�
     if (TAB === 'dash') return renderDash(B);
     if (TAB === 'course') return renderCourse(B);
     if (TAB === 'audit') return renderAudit(B);
+    if (TAB === 'ask') { B.innerHTML = '<div class="ac-read"></div>'; return askCard(B.firstChild, ''); }
     if (TAB === 'exam') return renderExam(B);
     if (TAB === 'learners') return renderLearners(B);
   }
@@ -2037,6 +2039,7 @@ if (k === 'fig') return figHtml(b[1], [b[2], b[3]]);
       + '<div class="ac-body">' + blocksHtml(BLOCKS[m.id]) + '</div>'
       + '<div class="ac-foot"><div class="ac-row">' + (prev ? '<button type="button" class="sec sm" data-go="' + prev.id + '">← ' + prev.no + '</button>' : '') + (next ? '<button type="button" class="sec sm" data-go="' + next.id + '">' + next.no + ' →</button>' : '') + '</div>'
       + '<div class="ac-row"><span class="ac-muted" id="acReadT"></span><button type="button" id="acDone">' + (o.lesson ? '📝 ' + T('Take the quiz', 'क्विज़ दें') : '✓ ' + T('Mark as read & take the quiz', 'पढ़ लिया – क्विज़ दें')) + '</button></div></div></div>';
+    { const h = document.createElement('div'); B.firstChild.appendChild(h); askCard(h, m.id); }
     updateReadBtn();
     el('acBack').onclick = () => { leaveLesson(); TAB = 'course'; SUB = null; render(); };
     B.querySelectorAll('[data-go]').forEach(b => b.onclick = () => openLesson(b.dataset.go));
@@ -2045,6 +2048,36 @@ if (k === 'fig') return figHtml(b[1], [b[2], b[3]]);
       try { HOME = await srv('apiAcadLesson', m.id, s, true); LESSON = null; READ = null; openQuiz(m.id); }
       catch (x) { say(errTxt(x), true); try { HOME = await srv('apiAcadHome', COURSE); if (READ) { READ.base = (HOME.modules[m.id] || {}).seconds || 0; READ.secs = 0; READ.sent = 0; } } catch (y) { } updateReadBtn(); }
     };
+  }
+
+  // ---------------------------------------------- v3.18.0: questions (own earlier question → approved answer memory → Claude session); server: apiAcadQa / apiAcadAsk in RckAsk.gs
+  const AQ = {}, AQD = {}; let AQT = 0;   // answers per course, text that is being written
+  async function askCard(host, m) {
+    host.className = (host.className + ' ac-card ac-q').trim(); if (AQOFF) { host.hidden = true; return; } const c = COURSE, key = c + '|' + m, live = () => host.isConnected && COURSE === c;
+    if (!AQ[c]) { host.innerHTML = '<p class="ac-muted">' + T('Loading your questions…', 'आपके सवाल लोड हो रहे हैं…') + '</p>'; try { AQ[c] = await srv('apiAcadQa', c); } catch (e) { if (/Unknown function|not a function/i.test(errTxt(e))) { AQOFF = true; host.hidden = true; if (TAB === 'ask') TAB = 'dash'; if (live()) { renderShell(); if (!m) render(); } return; } host.innerHTML = '<p class="ac-muted">' + esc(errTxt(e)) + '</p>'; return; } if (!live()) return; }
+    const SRC = { claude: '🧑‍💻 Claude', memory: '📚 ' + T('Saved answer (approved by the admin)', 'सेव किया जवाब (एडमिन से मंज़ूर)') };
+    const draw = () => {
+      const t = host.querySelector('textarea'), s = host.querySelector('select'), had = t && document.activeElement === t, pos = had ? t.selectionStart : 0; if (t) AQD[key] = t.value; const sel = s ? s.value : '';
+      const Q = AQ[c].filter(x => !m || x.m === m).slice().reverse();
+      host.innerHTML = '<h3>💬 ' + (m ? T('Ask about this lesson', 'इस पाठ के बारे में पूछें') : T('Ask about the course', 'कोर्स के बारे में पूछें')) + '</h3>'
+        + (m ? '' : '<label class="ac-muted">' + T('Lesson', 'पाठ') + ' <select>' + [['', T('Whole course', 'पूरा कोर्स')]].concat(MODS.map(x => [x.id, x.no + '. ' + LT(x.t)])).map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === sel ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>')
+        + '<textarea maxlength="600" aria-label="' + T('Your question', 'आपका सवाल') + '" placeholder="' + T('e.g. Why is the humidity test done before the electric strength test?', 'जैसे: ह्यूमिडिटी टेस्ट हाई-पॉट से पहले क्यों करते हैं?') + '">' + esc(AQD[key] || '') + '</textarea>'
+        + '<div class="ac-row"><button type="button" data-q="go">' + T('Ask', 'पूछें') + '</button><span data-q="st" role="status"></span></div>'
+        + Q.map(x => '<div class="ac-qa" data-id="' + esc(x.id) + '"><b>' + esc(x.q) + '</b><small>' + (!m && x.m && MI[x.m] ? '📘 ' + esc(LT(MI[x.m].t)) + ' · ' : '') + esc(x.at) + '</small><div class="a">' + (x.st === 'done' ? esc(x.a) : x.st === 'late' ? T('No answer came from Claude. Please ask again.', 'Claude से जवाब नहीं आया। फिर से पूछें।') : '⏳ ' + T('Claude is reading the lesson – this can take a few minutes. You can go on; the answer stays here.', 'Claude पाठ पढ़ रहा है – कुछ मिनट लग सकते हैं। आप आगे पढ़ें, जवाब यहीं रहेगा।')) + '</div>'
+          + (x.st === 'done' ? '<small>' + (SRC[x.src] || '') + (x.clause ? ' · ' + T('clause', 'क्लॉज़') + ' ' + esc(x.clause) : '') + '</small>' : '') + (x.st === 'late' || x.src === 'memory' ? ' <button type="button" class="sec sm" data-again="' + esc(x.id) + '">🧑‍💻 ' + T('Ask Claude', 'Claude से पूछें') + '</button>' : '') + '</div>').join('')
+        + '<p class="ac-muted">' + T('Claude can be wrong – check the clause in the standard. Only you see your questions; the admin sees general answers for approval.', 'Claude गलत हो सकता है – क्लॉज़ स्टैंडर्ड में जाँच लें। सवाल सिर्फ आपको दिखते हैं; सामान्य जवाब मंज़ूरी के लिए एडमिन को दिखते हैं।') + '</p>';
+      if (had) { const n = host.querySelector('textarea'); n.focus({ preventScroll: true }); n.setSelectionRange(pos, pos); }
+      host.querySelector('[data-q=go]').onclick = () => send(host.querySelector('textarea').value, m || host.querySelector('select').value, false);
+      host.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const x = AQ[c].find(y => y.id === b.dataset.again); send(x.q, x.m, true); });
+    };
+    const st = (t, bad) => { const s = host.querySelector('[data-q=st]'); if (s) { s.textContent = t; s.style.color = bad ? '#c0392b' : ''; } }, busy = on => host.querySelectorAll('button').forEach(b => { b.disabled = on; });
+    const send = async (t, mod, claude) => {
+      t = String(t || '').trim(); if (t.length < 4) { st(T('Write your question.', 'अपना सवाल लिखें।'), true); return; } busy(true); st(T('Looking for the answer…', 'जवाब खोज रहे हैं…'));
+      try { const r = await srv('apiAcadAsk', c, mod, t, claude); AQ[c] = r.qa; if (!claude) { AQD[key] = ''; const ta = host.querySelector('textarea'); if (ta) ta.value = ''; } if (!live()) return; draw(); poll(); const h = host.querySelector('[data-id="' + r.hit + '"]'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      catch (e) { busy(false); st(errTxt(e).replace(/^AILOCK:\s*/, ''), true); if (/AILOCK/.test(String(e && e.message || e)) && window.AIGATE) AIGATE.ask(); }
+    };
+    const poll = () => { clearTimeout(AQT); if (!AQ[c].some(x => x.st === 'wait')) return; AQT = setTimeout(async () => { if (!live()) return; try { const n = await srv('apiAcadQa', c); if (JSON.stringify(n) !== JSON.stringify(AQ[c])) { AQ[c] = n; if (live()) draw(); } } catch (e) { } if (live()) poll(); }, 10000); };
+    draw(); poll();
   }
 
   // ---------------------------------------------- quiz (module)
